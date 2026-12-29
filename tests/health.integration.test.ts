@@ -45,6 +45,7 @@ beforeEach(() => {
   });
   vi.stubEnv("DATABASE_URL", database.url);
   vi.stubEnv("DATABASE_URL_DIRECT", "");
+  vi.stubEnv("AI_PROVIDER", "fake");
 });
 
 afterEach(async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -81,6 +81,9 @@ describe("a rule across variables", () => {
 });
 
 describe("configuration groups", () => {
+  // The other runtime groups, so that only the database one can fail.
+  beforeEach(() => vi.stubEnv("AI_PROVIDER", "fake"));
+
   it("reads nothing until first use, then caches the result", () => {
     const get = configGroup(schema);
 
