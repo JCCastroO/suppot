@@ -18,7 +18,7 @@ The code is organised in vertical slices, with dependencies in one direction: `a
 
 - `index.ts` is the public API of a slice. Other code imports `@/features/<name>`; inside a slice, imports are relative.
 - `index.ts` is a server API. Pages may import a slice's Client Components through it, but a Client Component must not import another feature's `index.ts`.
-- `src/instrumentation.ts` and `scripts/` may import features and `shared`. `tests/` may also import `app` and root files. All three reach a feature only through its `index.ts`.
+- `src/instrumentation.ts` and `scripts/` may import features and `shared`. `tests/` may also import `app`, root files and `src/instrumentation.ts`. All three reach a feature only through its `index.ts`.
 
 ESLint enforces the table: `boundaries/dependencies` disallows everything that no policy allows, `boundaries/no-unknown-files` rejects a file under `src/`, `scripts/` or `tests/` that has no place above, and `no-restricted-imports` blocks `@/features/*/*`.
 
