@@ -22,14 +22,49 @@ const quotaErrors = new Set([
 
 const invalidRequestStatuses = new Set([400, 401, 403, 404, 422]);
 
+const rateLimitErrors = new Set([
+  "rate_limit_exceeded",
+  "rate_limit_error",
+  "slow_down",
+]);
+
+// Besides every "invalid_..." one, such as "invalid_prompt".
+const invalidRequestErrors = new Set([
+  "bio_policy",
+  "context_length_exceeded",
+  "data_residency_mismatch",
+  "misalignment_policy_violation",
+  "model_not_found",
+]);
+
+/**
+ * For an error that has no HTTP status, as inside a stream. `names` are its
+ * provider code and type, where it has them.
+ */
+export function codeOfProviderError(...names: unknown[]): AiErrorCode {
+  const known = names.filter((name) => typeof name === "string");
+
+  if (known.some((name) => quotaErrors.has(name))) return "QUOTA_EXHAUSTED";
+  if (known.some((name) => rateLimitErrors.has(name))) return "RATE_LIMITED";
+  if (known.includes("vector_store_timeout")) return "TIMEOUT";
+
+  const isInvalid = known.some(
+    (name) => name.startsWith("invalid_") || invalidRequestErrors.has(name),
+  );
+
+  return isInvalid ? "INVALID_REQUEST" : "UNAVAILABLE";
+}
+
 /** For an error the SDK threw. A cancelled call is decided before this. */
 function codeOfError(error: unknown): AiErrorCode {
   // A subclass of APIConnectionError, so it comes first.
   if (error instanceof APIConnectionTimeoutError) return "TIMEOUT";
   if (error instanceof APIConnectionError) return "UNAVAILABLE";
-  if (!(error instanceof APIError) || !error.status) return "UNAVAILABLE";
+  if (!(error instanceof APIError)) return "UNAVAILABLE";
 
   const { status, type, code } = error;
+
+  if (!status) return codeOfProviderError(code, type);
 
   if (status === 429) {
     const isQuota = [type, code].some((value) => quotaErrors.has(value ?? ""));

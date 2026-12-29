@@ -118,7 +118,8 @@ function provider(
 ) {
   return createOpenAiProvider({
     apiKey,
-    models: { embedding: "text-embedding-3-small" },
+    models: { embedding: "text-embedding-3-small", answer: "gpt-6-luna" },
+    reasoningEffort: "none",
     fetch,
     limits,
   });
