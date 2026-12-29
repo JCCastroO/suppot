@@ -65,10 +65,11 @@ Keep TypeScript on 5.x: `eslint-config-next` 16.5.3 does not accept TypeScript 7
 |---|---|---|---|
 | `DATABASE_URL` | yes | 02 | Runtime connection (pooled on Neon) |
 | `DATABASE_URL_DIRECT` | yes | 02 | Migrations only (direct on Neon) |
-| `OPENAI_API_KEY` | yes | 04 | OpenAI access |
-| `OPENAI_ANSWER_MODEL` | no | 04 | Default `gpt-6-luna` |
-| `OPENAI_REASONING_EFFORT` | no | 04 | Default `none` |
-| `OPENAI_EMBEDDING_MODEL` | no | 04 | Default `text-embedding-3-small` |
+| `AI_PROVIDER` | no | 04 | `openai` (default) or `fake`, which needs no key. Do not set it in the deployment |
+| `OPENAI_API_KEY` | yes | 04 | OpenAI access. Required when `AI_PROVIDER` is `openai` |
+| `OPENAI_ANSWER_MODEL` | no | 04 | Default `gpt-6-luna`. Must be in the price table |
+| `OPENAI_REASONING_EFFORT` | no | 04 | Default `none`. Also `low`, `medium`, `high` |
+| `OPENAI_EMBEDDING_MODEL` | no | 04 | Default `text-embedding-3-small`. Must be in the price table |
 | `ADMIN_PASSWORD_HASH` | yes | 06 | Argon2id hash |
 | `SESSION_SECRET` | yes | 06 | At least 32 random characters |
 | `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Tuned in stage 11 |

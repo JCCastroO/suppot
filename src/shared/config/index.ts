@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 
+import { aiSchema } from "./ai";
 import { databaseUrlSchema } from "./database";
 import { parseEnv } from "./env";
 
@@ -14,10 +15,11 @@ export function configGroup<T>(schema: z.ZodType<T>): () => T {
 }
 
 export const getDatabaseConfig = configGroup(databaseUrlSchema);
+export const getAiConfig = configGroup(aiSchema);
 
 // The groups the running server needs. Add each new getter here, except those
 // that only a script uses.
-const runtimeGroups: (() => unknown)[] = [getDatabaseConfig];
+const runtimeGroups: (() => unknown)[] = [getDatabaseConfig, getAiConfig];
 
 export function validateConfig(groups = runtimeGroups): void {
   for (const getGroup of groups) getGroup();

@@ -62,6 +62,32 @@ does not need `DATABASE_URL_DIRECT`.
 - `GET /api/health/ready` returns 200 when the database answers, and 503 when it
   does not.
 
+## AI provider
+
+`AI_PROVIDER` selects who computes embeddings and writes answers:
+
+- `fake`, as set in `.env.example`: a deterministic provider for tests and for
+  local work. It needs no key and makes no network call. Its answers are fixed
+  text.
+- `openai`, the default when the variable is unset: needs `OPENAI_API_KEY`.
+
+To switch to OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in
+`.env.local`, and restart the server. Then import the documents again: vectors
+of the two providers are not comparable. The same applies when switching back.
+The OpenAI provider itself is not implemented yet.
+
+| Variable | Default | Accepts |
+|---|---|---|
+| `AI_PROVIDER` | `openai` | `openai`, `fake` |
+| `OPENAI_API_KEY` | none | Required when the provider is `openai` |
+| `OPENAI_ANSWER_MODEL` | `gpt-6-luna` | An answer model of the price table |
+| `OPENAI_REASONING_EFFORT` | `none` | `none`, `low`, `medium`, `high` |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | An embedding model of the price table |
+
+The price table is `src/shared/ai/prices.ts`. The server reports a missing or
+invalid variable at start, by name. An `.env.local` from before these variables
+needs `AI_PROVIDER=fake` or a key.
+
 ## Tests
 
 - `npx vitest run` runs all tests. It needs Docker, because the integration
