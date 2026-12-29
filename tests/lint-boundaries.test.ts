@@ -208,6 +208,69 @@ describe("lint boundaries", { timeout: 60_000 }, () => {
     });
   });
 
+  describe("the OpenAI SDK", () => {
+    const imports = [
+      'import "openai";',
+      'import OpenAI from "openai";\nexport const client = OpenAI;',
+      'import "openai/resources";',
+      'import "openai/resources/embeddings";',
+      'import type { OpenAI } from "openai";\nexport type A = OpenAI;',
+      'import type { Embedding } from "openai/resources/embeddings";\nexport type A = Embedding;',
+      'export * from "openai";',
+      'export { OpenAI } from "openai";',
+      'export type { Embedding } from "openai/resources/embeddings";',
+      'export const load = () => import("openai");',
+      'export const load = () => import("openai/resources");',
+    ];
+
+    it.each(imports)("cannot be imported by a feature: %s", async (code) => {
+      expect(await lint("src/features/chat/server/a.ts", code)).toEqual([
+        boundaries,
+      ]);
+    });
+
+    it.each([
+      "src/features/chat/server/a.test.ts",
+      "src/app/a.ts",
+      "src/shared/db/a.ts",
+      "src/shared/lib/a.ts",
+      "src/instrumentation.ts",
+      "scripts/a.ts",
+      "tests/a.ts",
+    ])("cannot be imported by %s", async (file) => {
+      expect(await lint(file, from("openai"))).toEqual([boundaries]);
+      expect(await lint(file, from("openai/resources"))).toEqual([boundaries]);
+    });
+
+    it.each(imports)("can be imported in src/shared/ai: %s", async (code) => {
+      expect(await lint("src/shared/ai/a.ts", code)).toEqual([]);
+    });
+
+    it("can be imported in a subfolder of src/shared/ai", async () => {
+      expect(await lint("src/shared/ai/sub/a.ts", from("openai"))).toEqual([]);
+    });
+
+    it("does not stop other packages or Node modules", async () => {
+      const code = [from("zod"), from("node:crypto"), from("next/server")];
+
+      expect(
+        await lint("src/features/chat/server/a.ts", code.join("\n")),
+      ).toEqual([]);
+    });
+
+    it("leaves deep feature imports rejected in src/shared/ai", async () => {
+      expect(
+        await lint("src/shared/ai/a.ts", from("@/features/chat/server/x")),
+      ).toEqual([deepImport]);
+      expect(
+        await lint(
+          "src/shared/ai/a.ts",
+          from(`@/features/chat/${internal("chat")}`),
+        ),
+      ).toEqual(expect.arrayContaining([deepImport, boundaries]));
+    });
+  });
+
   describe("files outside the layers", () => {
     it.each(["src/lib/a.ts", "src/proxy.ts", "src/features/a.ts"])(
       "rejects %s",

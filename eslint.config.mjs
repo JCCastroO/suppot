@@ -21,7 +21,23 @@ const featureApi = (featureNames) => ({
   },
 });
 
+// Only the adapter imports the SDK (ADR 0013). The source "openai" also matches
+// its subpaths.
+const openaiModule = { module: { source: "openai" } };
+
+// The last matching policy wins, so these three keep this order.
+const packagePolicies = [
+  // Every package and Node module.
+  { allow: { to: { module: { origin: ["external", "core"] } } } },
+  { disallow: { to: openaiModule } },
+  {
+    from: { file: { categories: "openai-adapter" } },
+    allow: { to: openaiModule },
+  },
+];
+
 const dependencyPolicies = [
+  ...packagePolicies,
   {
     from: { element: { type: "app" } },
     allow: {
@@ -88,6 +104,7 @@ const eslintConfig = defineConfig([
         { category: "instrumentation", pattern: "src/instrumentation.ts" },
         { category: "root-file", pattern: "*" },
         { category: "test", pattern: "src/features/**/*.test.{ts,tsx}" },
+        { category: "openai-adapter", pattern: "src/shared/ai/**" },
       ],
     },
     rules: {
@@ -97,6 +114,8 @@ const eslintConfig = defineConfig([
           default: "disallow",
           // Also reject imports of local files that belong to no layer.
           checkUnknownLocals: true,
+          // Check packages too, not only local files.
+          checkAllOrigins: true,
           policies: dependencyPolicies,
         },
       ],
