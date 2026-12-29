@@ -1,0 +1,84 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import packageJson from "../package.json";
+import tsconfig from "../tsconfig.json";
+
+const root = new URL("../", import.meta.url);
+
+function read(path: string): string {
+  return readFileSync(new URL(path, root), "utf8");
+}
+
+function major(version: string): string | undefined {
+  return version.match(/\d+/)?.[0];
+}
+
+const dependencies: Record<string, string> = {
+  ...packageJson.dependencies,
+  ...packageJson.devDependencies,
+};
+
+describe("project setup", () => {
+  it("pins Node 24 and matching Node types", () => {
+    expect(read(".nvmrc").trim()).toBe("24");
+    expect(major(dependencies["@types/node"])).toBe("24");
+  });
+
+  it("installs the libraries at the agreed versions", () => {
+    expect(dependencies).toMatchObject({
+      zod: "4.6.7",
+      pino: "10.4.0",
+      vitest: "5.1.2",
+      "eslint-plugin-boundaries": "7.4.5",
+    });
+    expect(dependencies).toHaveProperty("server-only");
+    expect(major(dependencies.typescript)).toBe("5");
+  });
+
+  it("keeps the App Router, strict mode, Tailwind and the @/* alias", () => {
+    expect(existsSync(new URL("src/app/layout.tsx", root))).toBe(true);
+    expect(tsconfig.compilerOptions.strict).toBe(true);
+    expect(tsconfig.compilerOptions.paths["@/*"]).toEqual(["./src/*"]);
+    expect(read("src/app/globals.css")).toContain('@import "tailwindcss"');
+  });
+
+  it("generates route types before type checking", () => {
+    expect(packageJson.scripts).toHaveProperty(
+      "typecheck",
+      "next typegen && tsc --noEmit",
+    );
+  });
+
+  it("does not ignore .env.example, but still ignores local env files", () => {
+    // git check-ignore exits 0 for an ignored path and 1 otherwise.
+    const isIgnored = (path: string) =>
+      spawnSync("git", ["check-ignore", "--quiet", "--no-index", path], {
+        cwd: root,
+      }).status;
+
+    expect(existsSync(new URL(".env.example", root))).toBe(true);
+    expect(isIgnored(".env.example")).toBe(1);
+    expect(isIgnored(".env.local")).toBe(0);
+  });
+
+  it("has removed the Neon config but still ignores .neon", () => {
+    expect(existsSync(new URL("neon.ts", root))).toBe(false);
+    expect(dependencies).not.toHaveProperty("@neon/config");
+    expect(dependencies).not.toHaveProperty("@neon/env");
+    expect(read(".gitignore").split(/\r?\n/)).toContain(".neon");
+  });
+
+  it("has no dark theme styles", () => {
+    expect(read("src/app/globals.css")).not.toContain("prefers-color-scheme");
+    expect(read("src/app/page.tsx")).not.toContain("dark:");
+  });
+
+  it("loads fonts from local files", () => {
+    const layout = read("src/app/layout.tsx");
+
+    expect(layout).toContain("next/font/local");
+    expect(layout).not.toContain("next/font/google");
+  });
+});
