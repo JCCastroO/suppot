@@ -26,12 +26,12 @@ describe("project setup", () => {
     expect(major(dependencies["@types/node"])).toBe("24");
   });
 
-  it("installs the libraries at the agreed versions", () => {
+  it("installs the libraries at exact versions of the agreed majors", () => {
     expect(dependencies).toMatchObject({
-      zod: "4.6.7",
-      pino: "10.4.0",
-      vitest: "5.1.2",
-      "eslint-plugin-boundaries": "7.4.5",
+      zod: expect.stringMatching(/^4\.\d+\.\d+$/),
+      pino: expect.stringMatching(/^10\.\d+\.\d+$/),
+      vitest: expect.stringMatching(/^5\.\d+\.\d+$/),
+      "eslint-plugin-boundaries": expect.stringMatching(/^7\.\d+\.\d+$/),
     });
     expect(dependencies).toHaveProperty("server-only");
     expect(major(dependencies.typescript)).toBe("5");

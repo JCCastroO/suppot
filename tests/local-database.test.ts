@@ -62,15 +62,18 @@ describe("the local database", () => {
   });
 
   it("installs the database libraries at exact versions", () => {
+    // Exact, with the agreed major, so that Dependabot can update them.
+    const exact = (major: number) =>
+      expect.stringMatching(new RegExp(`^${major}\\.\\d+\\.\\d+$`));
     expect(packageJson.dependencies).toMatchObject({
-      "drizzle-orm": "0.45.4",
-      pg: "8.23.1",
+      "drizzle-orm": exact(0),
+      pg: exact(8),
     });
     expect(packageJson.devDependencies).toMatchObject({
-      "drizzle-kit": "0.31.11",
-      "@types/pg": "8.23.1",
-      "@testcontainers/postgresql": "12.2.4",
-      tsx: "4.23.18",
+      "drizzle-kit": exact(0),
+      "@types/pg": exact(8),
+      "@testcontainers/postgresql": exact(12),
+      tsx: exact(4),
     });
   });
 });

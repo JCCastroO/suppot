@@ -36,8 +36,11 @@ Local development uses PostgreSQL with pgvector in Docker (`compose.yaml`).
 ### Migrations
 
 Change `src/shared/db/schema.ts`, then run `npm run db:generate`. It needs no
-database. The migrations are in `drizzle/`.
+database. The migrations are in `drizzle/`. The `migrations` check of CI fails
+when a schema change has no migration.
 
+- When `db:generate` asks a question, as it does for renames, generate the
+  migration locally and commit it. CI cannot answer.
 - Never edit an applied migration. A fix is a new migration.
 - If another branch with a migration is merged before yours, delete your
   migration and regenerate it on top of the merged one. Otherwise Drizzle
@@ -64,6 +67,16 @@ does not need `DATABASE_URL_DIRECT`.
 - `npx vitest run` runs all tests. It needs Docker, because the integration
   tests (`*.integration.test.ts`) start their own database container.
 - `npx vitest run --project unit` runs the unit tests without Docker.
+
+## Branch protection
+
+`main` is protected by a repository setting, which is not part of the code:
+
+- A pull request is required, with 0 required approvals.
+- The checks `quality`, `test`, `migrations` and `build` are required.
+- Branches must be up to date before merging.
+- The rules also apply to administrators.
+- Force pushes and deletion are blocked.
 
 ## Learn More
 
