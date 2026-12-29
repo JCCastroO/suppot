@@ -18,4 +18,4 @@ Database access uses Drizzle (`drizzle-orm`), with `drizzle-kit` for migrations.
 ## Consequences
 
 - The schema and the queries are TypeScript, close to SQL.
-- Drizzle's query errors carry the SQL and its parameters in the message. The logger never writes error messages.
+- Drizzle's query errors carry the SQL and its parameters in the message. The logger replaces every error it is given, at any depth, with its name, code and stack frames, so neither is written. A message that code copies out of an error into a string is not protected.
