@@ -1,3 +1,4 @@
+export { getAiProvider } from "./get-provider";
 export { createFakeProvider, type FakeProviderOptions } from "./fake-provider";
 export {
   createOpenAiProvider,
