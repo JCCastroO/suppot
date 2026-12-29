@@ -608,23 +608,53 @@ describe("the failure log", () => {
 });
 
 describe("the SDK's environment variables", () => {
+  // Every header of a request: nothing is added, and nothing is replaced.
+  const headers = {
+    accept: "application/json",
+    authorization: `Bearer ${apiKey}`,
+    "content-type": "application/json",
+  };
+
   it.each([200, 400, 500])(
-    "change neither the address nor what is printed (%i)",
+    "change neither the request nor what is printed (%i)",
     async (code) => {
       vi.stubEnv("OPENAI_LOG", "debug");
       vi.stubEnv("OPENAI_BASE_URL", "https://elsewhere.example/v1");
       vi.stubEnv("OPENAI_API_KEY", "sk-from-the-environment");
+      vi.stubEnv("OPENAI_ADMIN_KEY", "sk-admin-from-the-environment");
+      vi.stubEnv("OPENAI_ORG_ID", "org-from-the-environment");
+      vi.stubEnv("OPENAI_PROJECT_ID", "proj-from-the-environment");
+      vi.stubEnv(
+        "OPENAI_CUSTOM_HEADERS",
+        [
+          "Authorization: Bearer sk-from-custom-headers",
+          "Content-Type: text/plain",
+          "OpenAI-Organization: org-from-custom-headers",
+          "X-Unrelated: value",
+        ].join("\n"),
+      );
       const { calls, fetch } = stub(({ body }) =>
         code === 200 ? embeddings(body.input) : failure(code),
       );
 
       await pastRetries(() => provider(fetch).embed([secretText]));
 
-      expect(calls[0].url).toBe("https://api.openai.com/v1/embeddings");
-      expect(calls[0].headers.get("authorization")).toBe(`Bearer ${apiKey}`);
+      expect(calls).toHaveLength(code === 500 ? 3 : 1);
+      for (const call of calls) {
+        expect(call.url).toBe("https://api.openai.com/v1/embeddings");
+        expect(Object.fromEntries(call.headers)).toEqual(headers);
+      }
       expect(output).not.toContain("refund");
       // Only the app's own line for a failure: the SDK prints nothing.
       expect(logged()).toHaveLength(code === 200 ? 0 : 1);
     },
   );
+
+  // A known gap: the SDK reads the variable in its constructor, and no clean
+  // option stops it. No request is sent.
+  it("still stop the provider from being created by a malformed header", () => {
+    vi.stubEnv("OPENAI_CUSTOM_HEADERS", "not a header name: value");
+
+    expect(() => provider(stub().fetch)).toThrow(TypeError);
+  });
 });

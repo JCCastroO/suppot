@@ -76,14 +76,29 @@ export function createOpenAiProvider({
   fetch,
   limits = defaultLimits,
 }: OpenAiProviderOptions): Pick<AiProvider, "embed"> {
-  // Set here, so that the SDK's environment variables cannot redirect requests
-  // or log their bodies.
+  const send = fetch ?? globalThis.fetch;
+  // The SDK reads an environment variable for every option left undefined, so
+  // each one that shapes a request or its logging is set here.
   const client = new OpenAI({
     apiKey,
+    adminAPIKey: null,
+    organization: null,
+    project: null,
     baseURL,
     maxRetries: 0,
     logLevel: "off",
-    fetch,
+    // No option stops the SDK from adding the headers of OPENAI_CUSTOM_HEADERS,
+    // which can replace the key. So the headers it built are all replaced.
+    // A malformed line in that variable still makes this constructor throw.
+    fetch: (url, init) =>
+      send(url, {
+        ...init,
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+        },
+      }),
   });
 
   async function sendBatch(
