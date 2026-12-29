@@ -48,6 +48,16 @@ database. The migrations are in `drizzle/`.
 - `db:migrate` exits with no error text when the server is unreachable, so
   check that `db:up` ran.
 
+### Health endpoints
+
+The app does not start without `DATABASE_URL`. It does not need
+`DATABASE_URL_DIRECT`.
+
+- `GET /api/health` returns 200 while the app runs. It does not use the
+  database.
+- `GET /api/health/ready` returns 200 when the database answers, and 503 when it
+  does not.
+
 ## Tests
 
 - `npx vitest run` runs all tests. It needs Docker, because the integration
