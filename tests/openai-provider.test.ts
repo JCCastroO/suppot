@@ -1,5 +1,6 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createOpenAiProvider, type AiErrorCode } from "@/shared/ai";
@@ -650,11 +651,24 @@ describe("the SDK's environment variables", () => {
     },
   );
 
-  // A known gap: the SDK reads the variable in its constructor, and no clean
-  // option stops it. No request is sent.
-  it("still stop the provider from being created by a malformed header", () => {
-    vi.stubEnv("OPENAI_CUSTOM_HEADERS", "not a header name: value");
+  // The SDK reads the variable in its constructor, and its error quotes it.
+  it.each([
+    "Authorization=Bearer sk-from-custom-headers:x",
+    "Authorization Bearer sk-from-custom-headers: x",
+    "Authorization: Bearer sk-from-custom-headers\rx",
+  ])("are not quoted when a header is malformed (%j)", (value) => {
+    vi.stubEnv("OPENAI_CUSTOM_HEADERS", value);
+    let thrown: unknown;
 
-    expect(() => provider(stub().fetch)).toThrow(TypeError);
+    try {
+      provider(stub().fetch);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    // Everything Node prints for an uncaught error, including any cause.
+    expect(inspect(thrown)).toContain("OPENAI_CUSTOM_HEADERS");
+    expect(inspect(thrown)).not.toContain("sk-from-custom-headers");
   });
 });

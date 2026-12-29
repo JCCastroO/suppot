@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import OpenAI, { type ClientOptions } from "openai";
 import { z } from "zod";
 
 import { err, ok, type Result } from "@/shared/lib/result";
@@ -70,6 +70,17 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The constructor's own error can quote OPENAI_CUSTOM_HEADERS, so it is dropped. */
+function createClient(options: ClientOptions): OpenAI {
+  try {
+    return new OpenAI(options);
+  } catch {
+    throw new Error(
+      "The OpenAI client could not be created. Unset OPENAI_CUSTOM_HEADERS: the app does not use it, and a malformed value causes this.",
+    );
+  }
+}
+
 export function createOpenAiProvider({
   apiKey,
   models,
@@ -79,7 +90,7 @@ export function createOpenAiProvider({
   const send = fetch ?? globalThis.fetch;
   // The SDK reads an environment variable for every option left undefined, so
   // each one that shapes a request or its logging is set here.
-  const client = new OpenAI({
+  const client = createClient({
     apiKey,
     adminAPIKey: null,
     organization: null,
@@ -89,7 +100,6 @@ export function createOpenAiProvider({
     logLevel: "off",
     // No option stops the SDK from adding the headers of OPENAI_CUSTOM_HEADERS,
     // which can replace the key. So the headers it built are all replaced.
-    // A malformed line in that variable still makes this constructor throw.
     fetch: (url, init) =>
       send(url, {
         ...init,
