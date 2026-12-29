@@ -108,7 +108,34 @@ describe("configuration groups", () => {
     expect(error.variables).toEqual(["EXAMPLE_SECOND"]);
   });
 
-  it("requires no variable yet", () => {
+  it("requires DATABASE_URL at server start", () => {
+    vi.stubEnv("DATABASE_URL", "");
+
+    const error = failureOf(() => validateConfig());
+
+    expect(error.message).toBe(
+      "Invalid environment: DATABASE_URL is missing",
+    );
+    expect(error.variables).toEqual(["DATABASE_URL"]);
+  });
+
+  it("names a malformed DATABASE_URL and not its value", () => {
+    vi.stubEnv("DATABASE_URL", "mysql://admin:hunter2@db.example.com/app");
+
+    const error = failureOf(() => validateConfig());
+    const printed = `${error.stack} ${JSON.stringify(error)}`;
+
+    expect(error.message).toBe(
+      "Invalid environment: DATABASE_URL is invalid",
+    );
+    expect(printed).not.toContain("hunter2");
+    expect(printed).not.toContain("db.example.com");
+  });
+
+  it("starts without DATABASE_URL_DIRECT", () => {
+    vi.stubEnv("DATABASE_URL", "postgres://user:password@127.0.0.1:5432/app");
+    vi.stubEnv("DATABASE_URL_DIRECT", "");
+
     expect(() => validateConfig()).not.toThrow();
   });
 });
