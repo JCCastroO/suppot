@@ -34,7 +34,7 @@
 - Test framework: Vitest
 - Build: `npm run build`
 - Test: `npx vitest run`
-- Typecheck: `npx tsc --noEmit`
+- Typecheck: `npm run typecheck`
 - Lint/format: `npm run lint`
 
 ## Architecture
