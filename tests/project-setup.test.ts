@@ -33,6 +33,9 @@ describe("project setup", () => {
       vitest: expect.stringMatching(/^5\.\d+\.\d+$/),
       "eslint-plugin-boundaries": expect.stringMatching(/^7\.\d+\.\d+$/),
     });
+    expect(packageJson.dependencies).toMatchObject({
+      openai: expect.stringMatching(/^7\.\d+\.\d+$/),
+    });
     expect(dependencies).toHaveProperty("server-only");
     expect(major(dependencies.typescript)).toBe("5");
   });
