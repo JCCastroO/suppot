@@ -1,4 +1,8 @@
 export { createFakeProvider, type FakeProviderOptions } from "./fake-provider";
+export {
+  createOpenAiProvider,
+  type OpenAiProviderOptions,
+} from "./openai-provider";
 export { prices, type AnswerModel, type EmbeddingModel } from "./prices";
 export {
   embeddingDimensions,
