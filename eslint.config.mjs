@@ -1,10 +1,114 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import boundaries from "eslint-plugin-boundaries";
+
+// The only imports allowed between features (ADR 0001). A feature that is not
+// listed imports no other feature.
+const featureGraph = {
+  chat: ["knowledge", "usage"],
+  knowledge: ["usage"],
+};
+
+const sharedLayer = { element: { type: "shared" } };
+
+// The public API of a feature, or of the named features only.
+const featureApi = (featureNames) => ({
+  element: {
+    type: "feature",
+    fileInternalPath: "index.ts",
+    ...(featureNames && { captured: { featureName: featureNames } }),
+  },
+});
+
+const dependencyPolicies = [
+  {
+    from: { element: { type: "app" } },
+    allow: {
+      to: [{ element: { type: "app" } }, featureApi(), sharedLayer],
+    },
+  },
+  {
+    from: { element: { types: { anyOf: ["shared", "feature"] } } },
+    allow: { to: sharedLayer },
+  },
+  ...Object.entries(featureGraph).map(([featureName, imports]) => ({
+    from: { element: { type: "feature", captured: { featureName } } },
+    allow: { to: featureApi(imports) },
+  })),
+  {
+    from: { file: { categories: "instrumentation" } },
+    allow: { to: [featureApi(), sharedLayer] },
+  },
+  {
+    from: { element: { type: "scripts" } },
+    allow: { to: [featureApi(), sharedLayer] },
+  },
+  {
+    from: { element: { type: "tests" } },
+    allow: {
+      to: [
+        { element: { type: "app" } },
+        featureApi(),
+        sharedLayer,
+        { file: { categories: "root-file" } },
+      ],
+    },
+  },
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["{src,scripts,tests}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    plugins: { boundaries },
+    settings: {
+      "boundaries/root-path": import.meta.dirname,
+      // Imports of files in the same element (a feature's own files) are not
+      // checked by the rule.
+      "boundaries/elements": [
+        { type: "app", pattern: "src/app" },
+        {
+          type: "feature",
+          pattern: "src/features/*",
+          capture: ["featureName"],
+        },
+        { type: "shared", pattern: "src/shared" },
+        { type: "scripts", pattern: "scripts" },
+        { type: "tests", pattern: "tests" },
+      ].map((element) => ({ ...element, partialMatch: false })),
+      "boundaries/files": [
+        { category: "instrumentation", pattern: "src/instrumentation.ts" },
+        { category: "root-file", pattern: "*" },
+      ],
+    },
+    rules: {
+      "boundaries/dependencies": [
+        "error",
+        {
+          default: "disallow",
+          // Also reject imports of local files that belong to no layer.
+          checkUnknownLocals: true,
+          policies: dependencyPolicies,
+        },
+      ],
+      // A new top-level folder must be given a place in the architecture.
+      "boundaries/no-unknown-files": "error",
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/features/*/*"],
+              message:
+                "Import a feature through @/features/<name>. Inside a feature, use relative imports.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

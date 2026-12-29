@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import Home from "@/app/page";
+import Home from "@/app/(public)/page";
 
 describe("Vitest configuration", () => {
   it("replaces server-only with an empty module", async () => {
