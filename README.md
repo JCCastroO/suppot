@@ -50,8 +50,9 @@ database. The migrations are in `drizzle/`.
 
 ### Health endpoints
 
-The app does not start without `DATABASE_URL`. It does not need
-`DATABASE_URL_DIRECT`.
+The app needs a valid `DATABASE_URL`. Without one, the server logs the variable
+name and answers every request with 500, but the process keeps running. The app
+does not need `DATABASE_URL_DIRECT`.
 
 - `GET /api/health` returns 200 while the app runs. It does not use the
   database.
