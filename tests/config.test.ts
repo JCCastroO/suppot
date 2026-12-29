@@ -61,6 +61,25 @@ describe("environment validation", () => {
   });
 });
 
+describe("a rule across variables", () => {
+  const ruled = z
+    .object({ EXAMPLE_A: z.string().optional(), EXAMPLE_B: z.string() })
+    .refine((env) => env.EXAMPLE_A === env.EXAMPLE_B, {
+      error: (issue) => `bad input ${JSON.stringify(issue.input)}`,
+    });
+
+  it("names the variables of the group and no value", () => {
+    const env = { EXAMPLE_A: "hunter2", EXAMPLE_B: "s3cr3t" };
+
+    const error = failureOf(() => parseEnv(ruled, env));
+
+    expect(error.message).toBe(
+      "Invalid environment: a rule across EXAMPLE_A, EXAMPLE_B failed",
+    );
+    expect(error.variables).toEqual(["EXAMPLE_A", "EXAMPLE_B"]);
+  });
+});
+
 describe("configuration groups", () => {
   it("reads nothing until first use, then caches the result", () => {
     const get = configGroup(schema);

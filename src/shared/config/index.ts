@@ -3,14 +3,12 @@ import { z } from "zod";
 
 /** Its message and `variables` hold variable names only, never values. */
 export class ConfigError extends Error {
-  readonly variables: string[];
-
-  constructor(problems: { variable: string; reason: string }[]) {
-    const list = problems.map((p) => `${p.variable} is ${p.reason}`);
-
-    super(`Invalid environment: ${list.join(", ")}`);
+  constructor(
+    problems: string[],
+    readonly variables: string[],
+  ) {
+    super(`Invalid environment: ${problems.join(", ")}`);
     this.name = "ConfigError";
-    this.variables = problems.map((p) => p.variable);
   }
 }
 
@@ -26,17 +24,27 @@ export function parseEnv<T>(
 
   if (parsed.success) return parsed.data;
 
-  const variables = new Set(
-    parsed.error.issues.map((issue) => String(issue.path[0])),
-  );
-
   // Zod's own messages are dropped, because they may quote the input.
-  throw new ConfigError(
-    [...variables].map((variable) => ({
-      variable,
-      reason: set[variable] === undefined ? "missing" : "invalid",
-    })),
-  );
+  const problems = new Set<string>();
+  const variables = new Set<string>();
+
+  for (const { path } of parsed.error.issues) {
+    // A rule on the whole group has no path: name all of its variables.
+    const names = path.length > 0 ? [String(path[0])] : keysOf(schema);
+
+    for (const name of names) variables.add(name);
+    problems.add(
+      path.length > 0
+        ? `${names[0]} is ${set[names[0]] === undefined ? "missing" : "invalid"}`
+        : `a rule across ${names.join(", ") || "variables"} failed`,
+    );
+  }
+
+  throw new ConfigError([...problems], [...variables]);
+}
+
+function keysOf(schema: z.ZodType): string[] {
+  return schema instanceof z.ZodObject ? Object.keys(schema.shape) : [];
 }
 
 /** A getter for one group of variables: parsed on first use, then cached. */
