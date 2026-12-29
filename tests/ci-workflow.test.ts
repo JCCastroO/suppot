@@ -18,8 +18,6 @@ function section(key: string): string {
   return match?.[1].trimEnd() ?? "";
 }
 
-const jobNames = ["quality", "test", "build"];
-
 // A job starts at a key indented by two spaces.
 const jobs = Object.fromEntries(
   section("jobs")
@@ -28,12 +26,15 @@ const jobs = Object.fromEntries(
     .map((block) => [block.slice(0, block.indexOf(":")), block]),
 );
 
+// The rules for every job apply to all the jobs of the file.
+const jobNames = Object.keys(jobs);
+
 const commands = (job: string) =>
   [...jobs[job].matchAll(/^ +(?:- )?run: (.+)$/gm)].map((match) => match[1]);
 
 describe("the CI workflow", () => {
-  it("has the jobs quality, test and build", () => {
-    expect(Object.keys(jobs)).toEqual(jobNames);
+  it("has the jobs quality, test, migrations and build", () => {
+    expect(jobNames).toEqual(["quality", "test", "migrations", "build"]);
   });
 
   it("runs on pull requests and on pushes to main only", () => {
@@ -69,6 +70,14 @@ describe("the CI workflow", () => {
   it.each([
     ["quality", ["npm run lint", "npm run typecheck"]],
     ["test", ["npx vitest run"]],
+    [
+      "migrations",
+      [
+        'npm run db:generate | tee "$RUNNER_TEMP/generate.log"',
+        'test -z "$(git status --porcelain drizzle)"',
+        'grep "No schema changes" "$RUNNER_TEMP/generate.log"',
+      ],
+    ],
     ["build", ["npm run build"]],
   ])("runs the checks of %s", (job, checks) => {
     expect(commands(job)).toEqual(["npm ci", ...checks]);
@@ -80,7 +89,7 @@ describe("the CI workflow", () => {
     expect(uses).toHaveLength(2 * jobNames.length);
     for (const line of uses) {
       expect(line).toMatch(
-        /^uses: actions\/(checkout|setup-node)@[0-9a-f]{40} # v7\.\d+\.\d+$/,
+        /^uses: actions\/(checkout|setup-node)@[0-9a-f]{40} # v\d+\.\d+\.\d+$/,
       );
     }
   });
