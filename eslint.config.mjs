@@ -52,6 +52,7 @@ const dependencyPolicies = [
         featureApi(),
         sharedLayer,
         { file: { categories: "root-file" } },
+        { file: { categories: "instrumentation" } },
       ],
     },
   },
