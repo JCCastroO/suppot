@@ -20,6 +20,35 @@ You can start editing the page by modifying `src/app/(public)/page.tsx`. The pag
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database
+
+Local development uses PostgreSQL with pgvector in Docker (`compose.yaml`).
+
+1. Copy the variables of `.env.example` into `.env.local`.
+2. Start the database: `npm run db:up`. It returns when PostgreSQL accepts
+   connections.
+3. Apply the migrations: `npm run db:migrate`. It connects with
+   `DATABASE_URL_DIRECT`.
+
+`docker compose down` stops the database and keeps its data.
+`docker compose down -v` also deletes the data.
+
+### Migrations
+
+Change `src/shared/db/schema.ts`, then run `npm run db:generate`. It needs no
+database. The migrations are in `drizzle/`.
+
+- Never edit an applied migration. A fix is a new migration.
+- If another branch with a migration is merged before yours, delete your
+  migration and regenerate it on top of the merged one. Otherwise Drizzle
+  skips it on a database that already has the newer one.
+
+## Tests
+
+- `npx vitest run` runs all tests. It needs Docker, because the integration
+  tests (`*.integration.test.ts`) start their own database container.
+- `npx vitest run --project unit` runs the unit tests without Docker.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
