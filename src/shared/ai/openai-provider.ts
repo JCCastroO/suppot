@@ -1,35 +1,45 @@
 import OpenAI, { type ClientOptions } from "openai";
+import type { ReasoningEffort } from "openai/resources/shared";
 import { z } from "zod";
 
+import { asIdentifier, logger } from "@/shared/lib/logger";
 import { err, ok, type Result } from "@/shared/lib/result";
 
+import { endingOf, type Ending } from "./openai-answer";
 import {
   failureMessage,
   failureOf,
   logFailure,
   type ProviderFailure,
 } from "./openai-errors";
-import type { EmbeddingModel } from "./prices";
+import type { AnswerModel, EmbeddingModel } from "./prices";
 import {
   abortedCode,
   embeddingDimensions,
   type AiErrorCode,
   type AiProvider,
+  type AnswerEvent,
+  type AnswerInput,
   type EmbedOutput,
 } from "./provider";
 
 const baseURL = "https://api.openai.com/v1";
 const textsPerRequest = 100;
 const retryDelaysMs = [1_000, 4_000];
-const defaultLimits = { requestMs: 30_000 };
+const defaultLimits = { requestMs: 30_000, answerMs: 60_000 };
 
 export type OpenAiProviderOptions = {
   apiKey: string;
-  models: { embedding: EmbeddingModel };
+  models: { embedding: EmbeddingModel; answer: AnswerModel };
+  reasoningEffort: ReasoningEffort;
   /** The transport. Tests replace it. */
   fetch?: typeof globalThis.fetch;
-  /** How long one request may take, including reading its body. */
-  limits?: { requestMs: number };
+  limits?: {
+    /** How long one embedding request may take, including reading its body. */
+    requestMs?: number;
+    /** How long an answer may take, from its request to its last event. */
+    answerMs?: number;
+  };
 };
 
 /** Exactly one vector for each of the `count` texts, and the usage. */
@@ -84,9 +94,11 @@ function createClient(options: ClientOptions): OpenAI {
 export function createOpenAiProvider({
   apiKey,
   models,
+  reasoningEffort,
   fetch,
-  limits = defaultLimits,
-}: OpenAiProviderOptions): Pick<AiProvider, "embed"> {
+  limits,
+}: OpenAiProviderOptions): AiProvider {
+  const { requestMs, answerMs } = { ...defaultLimits, ...limits };
   const send = fetch ?? globalThis.fetch;
   // The SDK reads an environment variable for every option left undefined, so
   // each one that shapes a request or its logging is set here.
@@ -117,7 +129,7 @@ export function createOpenAiProvider({
   ): Promise<Attempt> {
     // Not the SDK's `timeout`, so that a timeout is told apart by this signal.
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), limits.requestMs);
+    const timer = setTimeout(() => timeout.abort(), requestMs);
 
     try {
       const { data, response, request_id } = await client.embeddings
@@ -192,7 +204,114 @@ export function createOpenAiProvider({
     }
   }
 
+  async function* streamAnswer(
+    { instructions, messages, maxOutputTokens }: AnswerInput,
+    signal?: AbortSignal,
+  ): AsyncGenerator<AnswerEvent, void> {
+    if (signal?.aborted) {
+      yield { type: "failed", code: abortedCode(signal) };
+      return;
+    }
+
+    // Aborted by the time limit, and when the caller stops reading.
+    const request = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      request.abort();
+    }, answerMs);
+
+    let ending: Ending | undefined;
+    let thrown: ProviderFailure | undefined;
+    let providerRequestId: string | null | undefined;
+    let hasText = false;
+
+    // One request, never repeated (ADR 0013).
+    try {
+      const { data: events, request_id } = await client.responses
+        .create(
+          {
+            model: models.answer,
+            reasoning: { effort: reasoningEffort },
+            instructions,
+            input: messages.map(({ role, content }) => ({ role, content })),
+            max_output_tokens: maxOutputTokens,
+            stream: true,
+            store: false,
+          },
+          {
+            signal: AbortSignal.any(
+              signal ? [signal, request.signal] : [request.signal],
+            ),
+          },
+        )
+        .withResponse();
+      providerRequestId = request_id;
+
+      for await (const event of events) {
+        // Events that were already received are dropped too.
+        if (signal?.aborted || timedOut) break;
+
+        if (event.type === "response.output_text.delta") {
+          const text: unknown = event.delta;
+
+          if (typeof text !== "string") {
+            ending = { failure: { code: "INVALID_REQUEST" } };
+            break;
+          }
+          if (text === "") continue;
+          hasText = true;
+          yield { type: "delta", text };
+        } else {
+          ending = endingOf(event, hasText);
+          if (ending) break;
+        }
+      }
+    } catch (error) {
+      thrown = failureOf(error);
+    } finally {
+      // Also runs when the caller leaves its loop at a `yield`.
+      clearTimeout(timer);
+      request.abort();
+    }
+
+    if (ending && "usage" in ending) {
+      if (ending.cutShort) {
+        logger.warn(
+          {
+            providerRequestId: asIdentifier(providerRequestId),
+            outputTokens: ending.usage.outputTokens,
+          },
+          "AI answer was cut off at the output token limit",
+        );
+      }
+      yield { type: "completed", usage: ending.usage };
+      return;
+    }
+
+    // The SDK ends an aborted stream without an error, so the signals are read
+    // before a missing final event counts. A cancellation is not logged.
+    if (!ending && signal?.aborted) {
+      yield { type: "failed", code: abortedCode(signal) };
+      return;
+    }
+
+    const failure: ProviderFailure =
+      ending?.failure ??
+      (timedOut
+        ? { code: "TIMEOUT" }
+        : (thrown ?? { code: "UNAVAILABLE" }));
+
+    logFailure({
+      ...failure,
+      providerRequestId: failure.providerRequestId ?? providerRequestId,
+    });
+    yield { type: "failed", code: failure.code };
+  }
+
   return {
+    streamAnswer,
+
     async embed(texts, signal) {
       // Also for an empty list, which reaches no batch.
       if (signal?.aborted) return err(abortedCode(signal), failureMessage);
