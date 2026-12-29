@@ -74,7 +74,7 @@ does not need `DATABASE_URL_DIRECT`.
 To switch to OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in
 `.env.local`, and restart the server. Then import the documents again: vectors
 of the two providers are not comparable. The same applies when switching back.
-The OpenAI provider itself is not implemented yet.
+The OpenAI provider computes embeddings, but does not stream answers yet.
 
 | Variable | Default | Accepts |
 |---|---|---|

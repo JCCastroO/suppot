@@ -33,7 +33,8 @@ function stackFrames({ stack, message }: Error): string[] {
   return lines.slice(0, end === -1 ? lines.length : end);
 }
 
-function safe(value: unknown): string | undefined {
+/** The value, if it looks like a name or code rather than free text. */
+export function asIdentifier(value: unknown): string | undefined {
   const text = typeof value === "number" ? String(value) : value;
 
   return typeof text === "string" && identifier.test(text) ? text : undefined;
@@ -82,8 +83,8 @@ function serializeError(
   const { cause } = error;
 
   return {
-    name: safe(error.name),
-    code: safe((error as { code?: unknown }).code),
+    name: asIdentifier(error.name),
+    code: asIdentifier((error as { code?: unknown }).code),
     stack: stackFrames(error),
     ...(error instanceof ConfigError && { variables: error.variables }),
     ...(cause !== undefined && {
@@ -105,7 +106,7 @@ function errorField(
   return {
     name: "NonError",
     type: typeof value,
-    code: safe((value as { code?: unknown }).code),
+    code: asIdentifier((value as { code?: unknown }).code),
   };
 }
 
