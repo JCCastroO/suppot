@@ -42,6 +42,9 @@ export type AiErrorCode =
  *   is a `TimeoutError` (`AbortSignal.timeout`), and with `UNAVAILABLE` for any
  *   other reason. There is no code for cancellation: a caller checks its own
  *   `signal.aborted` before it reads the code.
+ * - The provider's own time limit ends with `TIMEOUT`.
+ * - An unusable response (wrong vector length or count, or no usage) ends with
+ *   `INVALID_REQUEST`.
  * - Usage is exact on success and unknown on any failure.
  */
 export interface AiProvider {
