@@ -41,7 +41,12 @@ database. The migrations are in `drizzle/`.
 - Never edit an applied migration. A fix is a new migration.
 - If another branch with a migration is merged before yours, delete your
   migration and regenerate it on top of the merged one. Otherwise Drizzle
-  skips it on a database that already has the newer one.
+  skips it on a database that already has the newer one. Deleting it means
+  removing its SQL file, its snapshot in `drizzle/meta/` and its entry in
+  `drizzle/meta/_journal.json`. For a custom migration, copy your hand-written
+  SQL back into the new file.
+- `db:migrate` exits with no error text when the server is unreachable, so
+  check that `db:up` ran.
 
 ## Tests
 
