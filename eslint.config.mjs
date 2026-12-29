@@ -36,6 +36,11 @@ const dependencyPolicies = [
     from: { element: { type: "feature", captured: { featureName } } },
     allow: { to: featureApi(imports) },
   })),
+  // A feature's tests also use the test helpers, such as the test database.
+  {
+    from: { element: { type: "feature" }, file: { categories: "test" } },
+    allow: { to: { element: { type: "tests" } } },
+  },
   {
     from: { file: { categories: "instrumentation" } },
     allow: { to: [featureApi(), sharedLayer] },
@@ -82,6 +87,7 @@ const eslintConfig = defineConfig([
       "boundaries/files": [
         { category: "instrumentation", pattern: "src/instrumentation.ts" },
         { category: "root-file", pattern: "*" },
+        { category: "test", pattern: "src/features/**/*.test.{ts,tsx}" },
       ],
     },
     rules: {

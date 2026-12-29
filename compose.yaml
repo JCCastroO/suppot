@@ -1,0 +1,22 @@
+# Local development database. Tests start their own container.
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: suppot
+      POSTGRES_PASSWORD: suppot
+      POSTGRES_DB: suppot
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 keeps its data in a subfolder of this path.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the image's temporary init server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "suppot", "-d", "suppot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
