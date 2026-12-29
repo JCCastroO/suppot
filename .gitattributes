@@ -1,0 +1,2 @@
+# The demo documents are binary: Git must not convert their line endings.
+*.pdf binary

@@ -11,7 +11,8 @@
     "db:up": "docker compose up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "ai:check": "tsx --conditions=react-server scripts/ai-check.ts"
+    "ai:check": "tsx --conditions=react-server scripts/ai-check.ts",
+    "fixtures:print": "tsx scripts/print-fixtures.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",

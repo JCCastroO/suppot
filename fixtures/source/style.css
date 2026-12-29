@@ -1,0 +1,83 @@
+/* Shared by the four demo documents. Print them with `npm run fixtures:print`. */
+
+/*
+ * Each .page element is one sheet of the PDF. The page breaks are written in the
+ * HTML, so they do not depend on the browser, and the footer is the last text of
+ * each page in the PDF. A page margin box of @page would be printed first.
+ */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+.page {
+  box-sizing: border-box;
+  position: relative;
+  height: 297mm;
+  padding: 22mm 22mm 24mm;
+  break-after: page;
+}
+
+.page:last-child {
+  break-after: auto;
+}
+
+.page > :first-child {
+  margin-top: 0;
+}
+
+.footer {
+  position: absolute;
+  bottom: 11mm;
+  left: 22mm;
+  right: 22mm;
+  margin: 0;
+  font-size: 9pt;
+  color: #555;
+  text-align: center;
+}
+
+body {
+  margin: 0;
+  font: 11.5pt/1.5 Arial, sans-serif;
+  color: #111;
+  /* Keeps every word whole, so a line never ends in half a word. */
+  hyphens: none;
+  /* No ligatures: each character stays a character in the extracted text. */
+  font-variant-ligatures: none;
+}
+
+h1 {
+  font-size: 20pt;
+  margin: 0 0 12pt;
+}
+
+h2 {
+  font-size: 13.5pt;
+  margin: 18pt 0 6pt;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 9pt;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6pt 0 12pt;
+  font-size: 10pt;
+}
+
+th,
+td {
+  border: 1px solid #888;
+  padding: 5pt 6pt;
+  text-align: left;
+}
+
+/* The contact address stays on one line, so extraction reads it whole. */
+.nowrap {
+  white-space: nowrap;
+}
