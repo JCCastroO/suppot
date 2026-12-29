@@ -56,8 +56,8 @@ jobs:
       - run: npm run db:generate | tee "$RUNNER_TEMP/generate.log"
       # Also catches new, untracked files, which git diff ignores.
       - run: test -z "$(git status --porcelain drizzle)"
-      # Without a terminal, drizzle-kit cannot ask its questions (about a
-      # rename, for example). It then writes nothing and still exits 0.
+      # drizzle-kit writes nothing and still exits 0 when it cannot finish: on a
+      # question it cannot ask without a terminal (a rename), or a schema error.
       - run: grep "No schema changes" "$RUNNER_TEMP/generate.log"
 
   build:
