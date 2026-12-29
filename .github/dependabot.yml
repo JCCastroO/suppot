@@ -1,0 +1,22 @@
+# Weekly dependency updates (docs/specs/03-ci-workflow.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # TypeScript stays on 5 and the Node types on the version of .nvmrc.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # React refuses to run when react and react-dom differ in version.
+      react:
+        patterns: [react, react-dom]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
