@@ -106,6 +106,16 @@ describe("route", () => {
     ]);
   });
 
+  it("still answers with a JSON 500 when the error has no stack", async () => {
+    const handler = route(async () => {
+      throw Object.assign(new Error("x"), { stack: null });
+    });
+
+    const response = await handler();
+
+    expect((await response.json()).error.code).toBe("INTERNAL_ERROR");
+  });
+
   it("rethrows the errors Next.js uses for control flow", async () => {
     const handler = route(async () => notFound());
 

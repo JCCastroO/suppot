@@ -66,18 +66,114 @@ describe("logger", () => {
     });
   });
 
-  it.each([
-    ["under err", () => logger.error({ err: queryError() })],
-    ["under another key", () => logger.error({ failure: queryError() }, "x")],
-    ["as the only argument", () => logger.error(queryError())],
-    ["before a message", () => logger.error(queryError(), "x")],
-    ["after a message", () => logger.error("x %o", queryError())],
-    ["as a thrown string", () => logger.error({ err: question })],
-  ])("never logs the message or parameters: %s", (_, log) => {
-    log();
+  it.each<[string, (error: Error) => void]>([
+    ["under err", (e) => logger.error({ err: e })],
+    ["under error", (e) => logger.warn({ error: e })],
+    ["under another key", (e) => logger.info({ failure: e }, "x")],
+    ["as the only argument", (e) => logger.error(e)],
+    ["before a message", (e) => logger.error(e, "x")],
+    ["nested in an object", (e) => logger.error({ ctx: { err: e } })],
+    ["in an array", (e) => logger.error({ errors: [e] })],
+    ["in an array of objects", (e) => logger.error({ results: [{ reason: e }] })],
+    ["returned by toJSON", (e) => logger.error({ a: { toJSON: () => ({ e }) } })],
+    [
+      "as a format argument",
+      // @ts-expect-error: the logger takes no format arguments.
+      (e) => logger.error("x %o", { e }),
+    ],
+    [
+      "as a second argument",
+      // @ts-expect-error: the message must be a string.
+      (e) => logger.error({}, e),
+    ],
+  ])("never logs the message, query or parameters: %s", (_, log) => {
+    log(queryError());
 
     expect(output).not.toContain("refund");
     expect(lines()).toHaveLength(1);
+  });
+
+  it("keeps the safe fields of a nested error", () => {
+    logger.error({ results: [{ reason: queryError() }] });
+
+    expect(lines()[0]).toMatchObject({
+      results: [{ reason: { name: "Error", cause: { code: "22P02" } } }],
+    });
+  });
+
+  it.each(["child", "setBindings", "bindings"])(
+    "does not expose %s, which would skip the sanitising",
+    (method) => {
+      expect(logger).not.toHaveProperty(method);
+    },
+  );
+
+  it("cuts off what is nested too deeply", () => {
+    let value: object = { error: queryError(), text: question };
+    for (let depth = 0; depth < 20; depth++) value = { value };
+
+    logger.error(value);
+
+    expect(output).not.toContain("refund");
+    expect(output).toContain("[Truncated]");
+  });
+
+  it("marks a cycle, but repeats a value that is only shared", () => {
+    const shared = { id: "a" };
+    const fields: Record<string, unknown> = { first: shared, second: shared };
+    fields.self = fields;
+
+    logger.info(fields);
+
+    expect(lines()[0]).toMatchObject({
+      first: { id: "a" },
+      second: { id: "a" },
+      self: "[Circular]",
+    });
+  });
+
+  it("keeps values that are not errors", () => {
+    const at = new Date("2026-01-02T03:04:05.000Z");
+
+    logger.info({ at, ids: [1, 2], none: null });
+
+    expect(lines()[0]).toMatchObject({
+      at: "2026-01-02T03:04:05.000Z",
+      ids: [1, 2],
+      none: null,
+    });
+  });
+
+  it("survives a property that cannot be read", () => {
+    const fields = {
+      get broken(): string {
+        throw new Error(question);
+      },
+    };
+
+    expect(() => logger.info({ fields })).not.toThrow();
+    expect(output).not.toContain("refund");
+  });
+
+  it("keeps the code of a Result error, but not its message", () => {
+    logger.warn({ error: { code: "NOT_FOUND", message: question } });
+
+    expect(output).not.toContain("refund");
+    expect(lines()[0].error).toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("logs only the type of a thrown string", () => {
+    logger.error({ err: question });
+
+    expect(output).not.toContain("refund");
+    expect(lines()[0].err).toEqual({ name: "NonError", type: "string" });
+  });
+
+  it("keeps the server request id over one in the fields", () => {
+    runWithRequestId("request-1", () => logger.info({ requestId: "mine" }));
+
+    expect(lines()[0].requestId).toBe("request-1");
+    expect(output).not.toContain("mine");
   });
 
   it("drops message lines that look like stack frames", () => {
@@ -96,6 +192,24 @@ describe("logger", () => {
 
     expect(output).not.toContain("refund");
     expect(lines()[0].err).toMatchObject({ stack: [] });
+  });
+
+  it("drops the stack when the message was emptied after it was captured", () => {
+    const error = new Error(`one\n    at ${question} (a.js:1:1)`);
+    void error.stack;
+    error.message = "";
+
+    logger.error({ err: error });
+
+    expect(output).not.toContain("refund");
+  });
+
+  it.each([null, undefined, 42])("copes with a stack that is %s", (stack) => {
+    const error = Object.assign(new Error("x"), { stack });
+
+    logger.error({ err: error });
+
+    expect(lines()[0].err).toMatchObject({ name: "Error", stack: [] });
   });
 
   it("ignores text appended to the stack", () => {
