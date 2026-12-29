@@ -72,7 +72,7 @@ describe("project setup", () => {
 
   it("has no dark theme styles", () => {
     expect(read("src/app/globals.css")).not.toContain("prefers-color-scheme");
-    expect(read("src/app/page.tsx")).not.toContain("dark:");
+    expect(read("src/app/(public)/page.tsx")).not.toContain("dark:");
   });
 
   it("loads fonts from local files", () => {
