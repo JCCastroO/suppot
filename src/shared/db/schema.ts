@@ -49,6 +49,7 @@ export const documents = pgTable(
     status: documentStatus("status").notNull(),
     pageCount: integer("page_count"),
     errorCode: text("error_code"),
+    throwaway: text("throwaway"),
     createdAt: timestampColumn("created_at"),
     updatedAt: timestampColumn("updated_at").$onUpdate(() => sql`now()`),
   },
