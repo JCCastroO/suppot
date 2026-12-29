@@ -2,7 +2,8 @@
 import { z } from "zod";
 
 // Query parameters such as sslmode are part of a valid URL.
-const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
+// The "://" is checked apart: the URL parser also accepts "postgres:word".
+const postgresUrl = z.url().regex(/^postgres(ql)?:\/\//);
 
 /** The app's connection (pooled on Neon). */
 export const databaseUrlSchema = z.object({ DATABASE_URL: postgresUrl });

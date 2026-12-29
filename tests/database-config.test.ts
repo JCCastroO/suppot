@@ -28,6 +28,10 @@ describe.each([
     "https://example.com/db",
     "mysql://user@127.0.0.1/db",
     "postgresqlx://user@127.0.0.1/db",
+    // Valid URLs for the WHATWG parser, but without "//".
+    "postgres:user@host/db",
+    "postgres:/db",
+    "postgresql:user@host",
   ])("rejects '%s'", (url) => {
     expect(() => env.parseEnv<object>(schema, { [name]: url })).toThrow(name);
   });

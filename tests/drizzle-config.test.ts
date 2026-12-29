@@ -45,6 +45,7 @@ describe("drizzle.config.ts", { timeout: 60_000 }, () => {
 
   it.each([
     "hunter2-not-a-url",
+    "postgres:hunter2",
     "mysql://user:hunter2@127.0.0.1:3306/db",
     "postgres://user:hunter2@127.0.0.1:not-a-port/db",
   ])("names a malformed variable without its value: %s", async (value) => {
