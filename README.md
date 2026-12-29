@@ -74,7 +74,6 @@ does not need `DATABASE_URL_DIRECT`.
 To switch to OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in
 `.env.local`, and restart the server. Then import the documents again: vectors
 of the two providers are not comparable. The same applies when switching back.
-The OpenAI provider computes embeddings, but does not stream answers yet.
 
 | Variable | Default | Accepts |
 |---|---|---|
@@ -87,6 +86,25 @@ The OpenAI provider computes embeddings, but does not stream answers yet.
 The price table is `src/shared/ai/prices.ts`. The server reports a missing or
 invalid variable at start, by name. An `.env.local` from before these variables
 needs `AI_PROVIDER=fake` or a key.
+
+### OpenAI account setup
+
+1. In the OpenAI dashboard, create a project for Suppot only, and an API key in
+   that project. Do not share the key with other apps.
+2. Buy the minimum credit and turn **auto-reload off**. The balance is then the
+   final spending limit: when it is used up, calls fail with
+   `QUOTA_EXHAUSTED`.
+3. Put the key in `.env.local` as `OPENAI_API_KEY`, and set
+   `AI_PROVIDER=openai`. Never commit the key.
+
+### Checking the connection
+
+`npm run ai:check` calls the real API with the settings of `.env.local`, at a
+cost of a fraction of a cent. It embeds two fixed texts and streams one answer,
+and prints the vector lengths, the text and the usage of both calls.
+`npm run ai:check -- --cancel` aborts the answer after its first text. It stops
+with a message when the provider is the fake. It is not part of the tests or of
+CI.
 
 ## Tests
 

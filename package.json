@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:up": "docker compose up -d --wait",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "ai:check": "tsx --conditions=react-server scripts/ai-check.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
