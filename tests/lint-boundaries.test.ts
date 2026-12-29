@@ -182,6 +182,32 @@ describe("lint boundaries", { timeout: 60_000 }, () => {
     });
   });
 
+  describe("test helpers", () => {
+    const helper = from("../../../../tests/support/database");
+
+    it.each([
+      "src/features/chat/server/a.test.ts",
+      "src/features/chat/server/a.integration.test.ts",
+      "src/features/chat/ui/a.test.tsx",
+    ])("can be imported by %s", async (file) => {
+      expect(await lint(file, helper)).toEqual([]);
+    });
+
+    it.each([
+      "src/features/chat/server/a.ts",
+      "src/shared/db/a.ts",
+      "src/shared/db/a.test.ts",
+      "src/app/api/a.ts",
+      "src/app/api/a.test.ts",
+    ])("cannot be imported by %s", async (file) => {
+      const toRoot = "../".repeat(file.split("/").length - 1);
+
+      expect(
+        await lint(file, from(`${toRoot}tests/support/database`)),
+      ).toEqual([boundaries]);
+    });
+  });
+
   describe("files outside the layers", () => {
     it.each(["src/lib/a.ts", "src/proxy.ts", "src/features/a.ts"])(
       "rejects %s",
