@@ -29,6 +29,21 @@ async function query(statement: string): Promise<unknown[]> {
 const vectorExtension = () =>
   query("SELECT extname FROM pg_extension WHERE extname = 'vector'");
 
+const tables = () =>
+  query(
+    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+  );
+
+// Every column and index of the schema, to compare before and after a run.
+const columnsAndIndexes = () =>
+  query(`
+    SELECT table_name, column_name, data_type, is_nullable, column_default
+    FROM information_schema.columns WHERE table_schema = 'public'
+    UNION ALL
+    SELECT tablename, indexname, indexdef, NULL, NULL
+    FROM pg_indexes WHERE schemaname = 'public'
+    ORDER BY 1, 2`);
+
 const appliedMigrations = () =>
   query("SELECT * FROM drizzle.__drizzle_migrations ORDER BY id");
 
@@ -37,7 +52,7 @@ describe("createTestDatabase", () => {
     database = await createTestDatabase();
 
     expect(await vectorExtension()).toEqual([{ extname: "vector" }]);
-    expect(await appliedMigrations()).toHaveLength(1);
+    expect(await appliedMigrations()).toHaveLength(2);
   });
 
   it("returns an empty database on request", async () => {
@@ -49,7 +64,7 @@ describe("createTestDatabase", () => {
 });
 
 describe("npm run db:migrate", { timeout: 60_000 }, () => {
-  it("enables vector on an empty database, and a second run changes nothing", async () => {
+  it("creates the schema on an empty database, and a second run changes nothing", async () => {
     database = await createTestDatabase({ empty: true });
     const env = { DATABASE_URL_DIRECT: database.url };
 
@@ -57,13 +72,25 @@ describe("npm run db:migrate", { timeout: 60_000 }, () => {
 
     expect(first.succeeded, first.output).toBe(true);
     expect(await vectorExtension()).toEqual([{ extname: "vector" }]);
+    expect(await tables()).toEqual(
+      [
+        "chunks",
+        "conversations",
+        "documents",
+        "message_sources",
+        "messages",
+        "usage_daily",
+      ].map((tablename) => ({ tablename })),
+    );
     const records = await appliedMigrations();
-    expect(records).toHaveLength(1);
+    expect(records).toHaveLength(2);
+    const schema = await columnsAndIndexes();
 
     const second = await runCommand("npm run db:migrate", { env });
 
     expect(second.succeeded, second.output).toBe(true);
     expect(await appliedMigrations()).toEqual(records);
+    expect(await columnsAndIndexes()).toEqual(schema);
   });
 
   it("connects with DATABASE_URL_DIRECT only", async () => {

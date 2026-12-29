@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { is } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 
 import * as config from "@/shared/config";
@@ -53,7 +55,20 @@ describe("files that drizzle-kit loads outside Next.js", () => {
     expect(config.ConfigError).toBe(env.ConfigError);
   });
 
-  it("has an empty schema", async () => {
-    expect(Object.keys(await import("@/shared/db/schema"))).toEqual([]);
+  it("writes every column name in snake_case, with no casing option", async () => {
+    const schema: Record<string, unknown> = await import("@/shared/db/schema");
+    const names = Object.values(schema)
+      .filter((value) => is(value, PgTable))
+      .flatMap((table) => getTableConfig(table).columns)
+      .map((column) => column.name);
+
+    expect(names).not.toHaveLength(0);
+    // Without a written name, Drizzle uses the property name, such as createdAt.
+    expect(names.filter((name) => !/^[a-z]+(_[a-z]+)*$/.test(name))).toEqual(
+      [],
+    );
+    for (const path of ["db/schema.ts", "../../drizzle.config.ts"]) {
+      expect(source(path)).not.toMatch(/\bcasing\s*:/);
+    }
   });
 });
