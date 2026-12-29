@@ -9,8 +9,7 @@ import type { AiErrorCode } from "./provider";
 
 export const failureMessage = "The AI provider could not complete the call.";
 
-// A 429 that no retry will fix. The type can be the first of these, or the code
-// any of them.
+// A 429 that no retry will fix is named by one of these, in its type or its code.
 // https://developers.openai.com/api/docs/guides/error-codes
 const quotaErrors = new Set([
   "insufficient_quota",
