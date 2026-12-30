@@ -237,3 +237,43 @@ describe("a body that does not arrive", () => {
     expect(await codeOf(upload(stream))).toBe("INVALID_INPUT");
   });
 });
+
+describe("whether the reading stopped before the end of the body", () => {
+  const upload = (stream: ReadableStream, headers = {}) =>
+    request(stream, { "content-type": multipart, ...headers });
+  const stoppedEarly = async (body: Request, signal = open()) =>
+    (await readUpload(body, signal)).stoppedEarly ?? false;
+
+  it("is so past the limit", async () => {
+    const { stream } = streamOf([new Uint8Array(bodyLimit + 1)]);
+
+    expect(await stoppedEarly(upload(stream))).toBe(true);
+  });
+
+  it("is so at the signal", async () => {
+    const { stream } = streamOf([], { ends: false });
+
+    expect(await stoppedEarly(upload(stream), AbortSignal.abort())).toBe(true);
+  });
+
+  it("is so for a body that breaks off", async () => {
+    const stream = new ReadableStream({
+      pull: (controller) => controller.error(new Error("aborted")),
+    });
+
+    expect(await stoppedEarly(upload(stream))).toBe(true);
+  });
+
+  it("is not so for a body refused untouched", async () => {
+    const { stream } = streamOf([new Uint8Array(1)]);
+    const headers = { "content-length": String(bodyLimit + 1) };
+
+    expect(await stoppedEarly(upload(stream, headers))).toBe(false);
+  });
+
+  it("is not so for a body read to its end", async () => {
+    const { stream } = streamOf([new Uint8Array(1)]);
+
+    expect(await stoppedEarly(upload(stream))).toBe(false);
+  });
+});

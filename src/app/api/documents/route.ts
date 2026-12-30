@@ -1,4 +1,5 @@
 import { adminRoute } from "@/features/access";
-import { getDocuments } from "@/features/knowledge";
+import { getDocuments, uploadDocument } from "@/features/knowledge";
 
 export const GET = adminRoute(getDocuments);
+export const POST = adminRoute(uploadDocument);
