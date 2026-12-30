@@ -2,6 +2,7 @@
 // so it imports neither "server-only" nor "@/*".
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   date,
   doublePrecision,
@@ -98,6 +99,11 @@ export const messages = pgTable(
     content: text("content").notNull(),
     outcome: messageOutcome("outcome"),
     createdAt: timestampColumn("created_at"),
+    // The question that a reply answers, null on a question (ADR 0021). Unique:
+    // a question has at most one reply.
+    replyToId: uuid("reply_to_id")
+      .references((): AnyPgColumn => messages.id, { onDelete: "cascade" })
+      .unique(),
   },
   (table) => [
     index().on(table.conversationId),
