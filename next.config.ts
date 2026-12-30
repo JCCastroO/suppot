@@ -15,6 +15,19 @@ const nextConfig: NextConfig = {
       "./node_modules/unpdf/**/*",
     ],
   },
+  // Every response under /admin, also of pages added later, stays out of search
+  // engines and public caches (spec 06, ADR 0017). Next.js would otherwise let
+  // shared caches keep the static login page for a year. The exception is the
+  // redirect that removes a trailing slash: Next.js sends it without them.
+  headers: async () => [
+    {
+      source: "/admin/:path*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
+    },
+  ],
   turbopack: {
     rules: {
       "*.css": {
