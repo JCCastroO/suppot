@@ -297,6 +297,38 @@ describe("lint boundaries", { timeout: 60_000 }, () => {
     });
   });
 
+  describe("iron-session", () => {
+    const imports = [
+      'import "iron-session";',
+      'import type { SessionOptions } from "iron-session";\nexport type A = SessionOptions;',
+      'export { sealData } from "iron-session";',
+      'export const load = () => import("iron-session");',
+    ];
+
+    it.each(imports)("can be imported in features/access: %s", async (code) => {
+      expect(await lint("src/features/access/server/a.ts", code)).toEqual([]);
+    });
+
+    it.each(imports)("cannot be imported by a feature: %s", async (code) => {
+      expect(await lint("src/features/chat/server/a.ts", code)).toEqual([
+        boundaries,
+      ]);
+    });
+
+    it.each([
+      "src/features/knowledge/server/a.ts",
+      "src/features/usage/server/a.ts",
+      "src/app/a.ts",
+      "src/shared/lib/a.ts",
+      "src/shared/ai/a.ts",
+      "src/instrumentation.ts",
+      "scripts/a.ts",
+      "tests/a.ts",
+    ])("cannot be imported by %s", async (file) => {
+      expect(await lint(file, from("iron-session"))).toEqual([boundaries]);
+    });
+  });
+
   describe("files outside the layers", () => {
     it.each(["src/lib/a.ts", "src/proxy.ts", "src/features/a.ts"])(
       "rejects %s",

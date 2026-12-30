@@ -54,6 +54,10 @@ describe("project setup", () => {
     }
   });
 
+  it("has iron-session as a runtime dependency at an exact version", () => {
+    expect(packageJson.dependencies["iron-session"]).toBe("9.1.1");
+  });
+
   it("keeps the App Router, strict mode, Tailwind and the @/* alias", () => {
     expect(existsSync(new URL("src/app/layout.tsx", root))).toBe(true);
     expect(tsconfig.compilerOptions.strict).toBe(true);

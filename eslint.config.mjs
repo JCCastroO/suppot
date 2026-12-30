@@ -25,7 +25,10 @@ const featureApi = (featureNames) => ({
 // its subpaths.
 const openaiModule = { module: { source: "openai" } };
 
-// The last matching policy wins, so these three keep this order.
+// Only the admin session imports iron-session (ADR 0016).
+const ironSessionModule = { module: { source: "iron-session" } };
+
+// The last matching policy wins, so each allow follows its disallow.
 const packagePolicies = [
   // Every package and Node module.
   { allow: { to: { module: { origin: ["external", "core"] } } } },
@@ -33,6 +36,13 @@ const packagePolicies = [
   {
     from: { file: { categories: "openai-adapter" } },
     allow: { to: openaiModule },
+  },
+  { disallow: { to: ironSessionModule } },
+  {
+    from: {
+      element: { type: "feature", captured: { featureName: "access" } },
+    },
+    allow: { to: ironSessionModule },
   },
 ];
 
