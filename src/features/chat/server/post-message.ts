@@ -38,11 +38,18 @@ const conversationNotFound = () =>
 
 /**
  * Starts the answer at once, whether or not the body is ever read, and lets
- * `after` wait for its end.
+ * `after` wait for its end. A disconnect stops the answer (ADR 0020).
  */
-function streamAnswer(opened: OpenedAnswer): Response {
+function streamAnswer(
+  opened: OpenedAnswer,
+  requestSignal: AbortSignal,
+): Response {
   let controller: ReadableStreamDefaultController<Uint8Array>;
   let closed = false;
+  const cancelled = new AbortController();
+  // Both, as a visitor who leaves before the body is read only aborts the
+  // request.
+  const signal = AbortSignal.any([requestSignal, cancelled.signal]);
 
   const body = new ReadableStream<Uint8Array>({
     start(streamController) {
@@ -50,6 +57,7 @@ function streamAnswer(opened: OpenedAnswer): Response {
     },
     cancel() {
       closed = true;
+      cancelled.abort();
     },
   });
 
@@ -65,7 +73,7 @@ function streamAnswer(opened: OpenedAnswer): Response {
   });
 
   // Started here and not in `pull`, so that its log lines keep the request id.
-  const ending = writeAnswer(opened, send).then(() => {
+  const ending = writeAnswer(opened, send, signal).then(() => {
     if (!closed) controller.close();
   });
   after(() => ending);
@@ -88,5 +96,5 @@ export async function postMessage(request: Request): Promise<Response> {
   const opened = await openAnswer({ visitorId, question, conversationId });
   if (!opened.ok) return conversationNotFound();
 
-  return streamAnswer(opened.value);
+  return streamAnswer(opened.value, request.signal);
 }

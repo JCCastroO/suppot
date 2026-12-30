@@ -105,6 +105,8 @@ type Stats = {
   modelMs?: number;
   /** The provider's code, or `INTERNAL_ERROR`. */
   errorCode?: AiErrorCode | "INTERNAL_ERROR";
+  /** Why an answer without a provider failure ended in `error` (ADR 0002). */
+  reason?: "client_disconnected";
 };
 
 /** An answer, or the code of the `error` event. */
@@ -121,6 +123,15 @@ const errorEvent = (code: StreamErrorCode): ChatEvent => ({
 function failed(providerCode: AiErrorCode, stats: Stats): Ending {
   stats.errorCode = providerCode;
   return { outcome: "error", code: streamCodeOf[providerCode] };
+}
+
+/**
+ * The visitor left, so the answer was cancelled. The code of the cancelled call
+ * says nothing (ADR 0013), and nobody is left to read the event.
+ */
+function disconnected(stats: Stats): Ending {
+  stats.reason = "client_disconnected";
+  return { outcome: "error", code: "ANSWER_FAILED" };
 }
 
 /**
@@ -158,11 +169,12 @@ async function streamText(
   chunks: RetrievedChunk[],
   history: Exchange[],
   send: Send,
+  signal?: AbortSignal,
 ): Promise<Result<{ text: string; usage: TokenUsage }, AiErrorCode>> {
-  const events = getAiProvider().streamAnswer({
-    ...buildAnswerPrompt({ question, chunks, history }),
-    maxOutputTokens,
-  });
+  const events = getAiProvider().streamAnswer(
+    { ...buildAnswerPrompt({ question, chunks, history }), maxOutputTokens },
+    signal,
+  );
   const holdBack = createHoldBack();
   let text = "";
 
@@ -185,6 +197,7 @@ async function createAnswer(
   { questionId, question }: OpenedAnswer,
   send: Send,
   stats: Stats,
+  signal?: AbortSignal,
 ): Promise<Ending> {
   const history = await findExchanges(questionId, historyLimit);
   // A follow-up may not say what it is about, so the previous question is
@@ -193,8 +206,9 @@ async function createAnswer(
   const searchText = previous ? `${previous.question}\n${question}` : question;
 
   let start = performance.now();
-  const searched = await searchChunks(searchText);
+  const searched = await searchChunks(searchText, signal);
   stats.searchMs = since(start);
+  if (signal?.aborted) return disconnected(stats);
   if (!searched.ok) return failed(searched.error.code, stats);
 
   const { chunks, usage } = searched.value;
@@ -207,9 +221,13 @@ async function createAnswer(
   }
 
   start = performance.now();
-  const answered = await streamText(question, chunks, history, send);
+  const answered = await streamText(question, chunks, history, send, signal);
   stats.modelMs = since(start);
-  if (!answered.ok) return failed(answered.error.code, stats);
+  if (!answered.ok) {
+    // Not checked after `completed`: that answer is paid for, so it is saved.
+    if (signal?.aborted) return disconnected(stats);
+    return failed(answered.error.code, stats);
+  }
 
   stats.inputTokens = answered.value.usage.inputTokens;
   stats.outputTokens = answered.value.usage.outputTokens;
@@ -249,10 +267,15 @@ const toDone = ({ outcome, content, sources }: CheckedAnswer): ChatEvent => ({
  * end whether or not anyone reads them, and it never rejects. `done` and the
  * `error` of a failed answer are sent after the reply is saved. When the save
  * fails, the question stays without a reply.
+ *
+ * The signal says that the visitor left. It cancels the calls of the provider
+ * and ends the answer in `error`, unless the model has already completed. It
+ * never cancels the save.
  */
 export async function writeAnswer(
   opened: OpenedAnswer,
   send: Send,
+  signal?: AbortSignal,
 ): Promise<void> {
   const { conversationId, questionId, replyId } = opened;
   const startedAt = performance.now();
@@ -261,7 +284,7 @@ export async function writeAnswer(
 
   let ending: Ending;
   try {
-    ending = await createAnswer(opened, emit, stats);
+    ending = await createAnswer(opened, emit, stats, signal);
   } catch (error) {
     logger.error({ replyId, err: error }, "Answering failed");
     stats.errorCode = "INTERNAL_ERROR";
