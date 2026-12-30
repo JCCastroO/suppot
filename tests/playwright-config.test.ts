@@ -8,13 +8,14 @@ import config from "../playwright.config";
 import { signInAdminEnv } from "./support/admin-env";
 import { emptyVariables } from "./support/e2e-env";
 
-// The harness of the end-to-end tests (ADR 0015). `npm run test:e2e` runs them.
+// The harness of the end-to-end tests (ADR 0015, ADR 0019). `npm run test:e2e`
+// runs them.
 
 const root = new URL("../", import.meta.url);
 
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 
-const server = config.webServer;
+const server = config.projects?.[0].webServer;
 if (!server || Array.isArray(server)) throw new Error("Expected one server");
 
 describe("the end-to-end harness", () => {
@@ -42,6 +43,19 @@ describe("the end-to-end harness", () => {
     expect(server.reuseExistingServer).toBe(false);
   });
 
+  // A top-level server starts before the global setup, so it would have no
+  // database, and a build would run even without Docker.
+  it("starts the database before the server of the chromium project", () => {
+    expect(config.webServer).toBeUndefined();
+    expect(config.globalSetup).toBe("./tests/support/e2e-global-setup.ts");
+    expect(config.globalTeardown).toBeUndefined();
+  });
+
+  it("runs one test at a time, as they share the database", () => {
+    expect(config.workers).toBe(1);
+    expect(config.projects?.[0].workers).toBeUndefined();
+  });
+
   it("runs the *.e2e.ts files of tests/e2e in Chromium only", () => {
     expect(config.testDir).toBe("./tests/e2e");
     expect(config.testMatch).toBe("**/*.e2e.ts");
@@ -54,16 +68,22 @@ describe("the end-to-end harness", () => {
     }
   });
 
-  it("empties every variable of .env.example, then sets its own", () => {
+  it("empties every variable of .env.example but DATABASE_URL, and sets its own", () => {
     const names = Object.keys(parseEnv(read(".env.example")));
 
-    expect(names.length).toBeGreaterThan(0);
+    expect(names).toContain("DATABASE_URL");
     expect(server.env).toEqual({
-      ...Object.fromEntries(names.map((name) => [name, ""])),
+      ...Object.fromEntries(
+        names
+          .filter((name) => name !== "DATABASE_URL")
+          .map((name) => [name, ""]),
+      ),
       AI_PROVIDER: "fake",
-      DATABASE_URL: "postgres://e2e:e2e@127.0.0.1:1/e2e",
       ...signInAdminEnv,
     });
+    // Also not empty: it would replace the value of the global setup.
+    expect(server.env).not.toHaveProperty("DATABASE_URL");
+    expect(server.env?.OPENAI_API_KEY).toBe("");
   });
 
   it("reads each variable name, also a commented-out one", () => {
