@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import packageJson from "../package.json";
 
+import { noteRows } from "./support/fixtures-note";
 import { readPdfPages } from "./support/pdf-pages";
 
 // The demo documents of fixtures/, checked on the committed PDFs.
@@ -40,22 +41,6 @@ function bodyOf(name: string, page: number): string {
 const allText = names
   .flatMap((name) => linesOf(name).map((lines) => lines.join(" ")))
   .join(" ");
-
-// The rows of the first table under a heading of fixtures/README.md.
-function noteRows(heading: string): string[][] {
-  const note = readFileSync(new URL("fixtures/README.md", root), "utf8");
-  const section = note.split(`## ${heading}`)[1].split("\n## ")[0];
-  return section
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .slice(2)
-    .map((line) =>
-      line
-        .split("|")
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
-    );
-}
 
 const questions = noteRows("Answerable questions");
 

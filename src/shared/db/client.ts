@@ -15,6 +15,13 @@ export function getPool(): Pool {
   return (globalForPool.suppotPool ??= createPool());
 }
 
+/** Ends the pool, if one was created, so that a script can end (ADR 0012). */
+export async function closePool(): Promise<void> {
+  const pool = globalForPool.suppotPool;
+  delete globalForPool.suppotPool;
+  await pool?.end();
+}
+
 /** Call it when a query runs, never at module level. */
 export function getDb(): NodePgDatabase {
   return drizzle(getPool());
