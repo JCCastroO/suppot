@@ -110,6 +110,9 @@ test("retries and logs out with the keyboard", async ({ page }) => {
 
   // Not from the start of the page: after a sign-in, the focus may be anywhere.
   await logOutButton(page).focus();
+  // Past the upload: its file field and its button.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(retryButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
