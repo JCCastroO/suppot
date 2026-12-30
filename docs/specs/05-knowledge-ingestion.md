@@ -39,7 +39,8 @@ npm i unpdf gpt-tokenizer
 | File size | 10 MB | `DOCUMENT_TOO_LARGE` |
 | Pages | 200 | `TOO_MANY_PAGES` |
 | Real PDF signature (`%PDF-`) | required | `NOT_A_PDF` |
-| Encrypted file | rejected | `PDF_ENCRYPTED` |
+| Extracted text | 2,000,000 characters | `DOCUMENT_TOO_LARGE` |
+| Encrypted file that needs a password to open | rejected; restrictions alone, such as no printing, are accepted | `PDF_ENCRYPTED` |
 | No extractable text | rejected | `NO_TEXT_FOUND` |
 
 ## Public API of the feature
