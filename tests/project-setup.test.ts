@@ -29,6 +29,7 @@ describe("project setup", () => {
   it("installs the libraries at exact versions of the agreed majors", () => {
     expect(dependencies).toMatchObject({
       zod: expect.stringMatching(/^4\.\d+\.\d+$/),
+      unpdf: "3.1.1",
       pino: expect.stringMatching(/^10\.\d+\.\d+$/),
       vitest: expect.stringMatching(/^5\.\d+\.\d+$/),
       "eslint-plugin-boundaries": expect.stringMatching(/^7\.\d+\.\d+$/),
