@@ -115,6 +115,9 @@ The server needs two more variables. **An `.env.local` from before them needs
 both, or the server answers every request with 500.** `npm run build` and the
 `ingest`, `search` and `ai:check` commands need neither.
 
+Sign in at `/admin/login`. It opens `/admin/documents`, which for now only has
+the "Log out" button.
+
 | Variable | Value |
 |---|---|
 | `ADMIN_PASSWORD_HASH` | The Argon2id hash of the admin password, made by `npm run hash-password` |
@@ -193,7 +196,7 @@ the tests of `tests/e2e/` (`*.e2e.ts`) in Chromium. It fails when something else
 already uses the port. It needs no Docker, key or `.env.local`: the variables of
 `.env.example` are emptied, the AI provider is the fake, and the database URL
 points to a closed port. The admin password hash and the session secret are
-fake values.
+fake values; the tests sign in with the password of that fake hash.
 
 ## Branch protection
 
