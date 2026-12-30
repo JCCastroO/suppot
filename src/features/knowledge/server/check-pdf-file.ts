@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "@/shared/lib/result";
 
-const maxBytes = 10 * 1024 * 1024;
+import { maxPdfBytes } from "../document-limits";
+
 const signature = Buffer.from("%PDF-", "latin1");
 
 export type PdfFileErrorCode = "DOCUMENT_TOO_LARGE" | "NOT_A_PDF";
@@ -9,7 +10,7 @@ export type PdfFileErrorCode = "DOCUMENT_TOO_LARGE" | "NOT_A_PDF";
 export function checkPdfFile(
   bytes: Uint8Array,
 ): Result<void, PdfFileErrorCode> {
-  if (bytes.byteLength > maxBytes) {
+  if (bytes.byteLength > maxPdfBytes) {
     return err("DOCUMENT_TOO_LARGE", "The file is larger than 10 MB.");
   }
   if (!signature.equals(bytes.subarray(0, signature.length))) {

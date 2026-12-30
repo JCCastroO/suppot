@@ -36,7 +36,7 @@ The admin can upload, follow and delete help documents without technical help.
 | Code | Text |
 |---|---|
 | `NOT_A_PDF` | This file isn't a PDF. Choose a PDF file. |
-| `DOCUMENT_TOO_LARGE` | The file is larger than 10 MB. Try splitting it. |
+| `DOCUMENT_TOO_LARGE` | This file is too large. The limit is 10 MB. Try splitting it. |
 | `TOO_MANY_PAGES` | The PDF has more than 200 pages. Try splitting it. |
 | `PDF_ENCRYPTED` | This PDF is password-protected. Remove the password and upload it again. |
 | `NO_TEXT_FOUND` | We couldn't read any text. The file may be a scan. |
