@@ -392,11 +392,23 @@ describe("findExchanges", () => {
     const id = await converse();
     const low = "00000000-0000-4000-8000-000000000001";
     const high = "ffffffff-ffff-4fff-bfff-ffffffffffff";
-    await replied(await asked(id, "q2", 1, high), "a2");
     await replied(await asked(id, "q1", 1, low), "a1");
+    await replied(await asked(id, "q2", 1, high), "a2");
     const current = await asked(id, "now", 2);
 
     expect(await findExchanges(current, 3)).toEqual([1, 2].map(pair));
+  });
+
+  it("splits the questions of the current one's time by their id", async () => {
+    const id = await converse();
+    const low = "00000000-0000-4000-8000-000000000001";
+    const middle = "88888888-8888-4888-8888-888888888888";
+    const high = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+    await replied(await asked(id, "q1", 1, low), "a1");
+    const current = await asked(id, "now", 1, middle);
+    await replied(await asked(id, "q2", 1, high), "a2");
+
+    expect(await findExchanges(current, 3)).toEqual([pair(1)]);
   });
 
   it("gives no question that was asked after the current one", async () => {
