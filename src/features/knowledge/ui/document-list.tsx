@@ -1,10 +1,6 @@
-"use client";
-
 import { documentMessages } from "../document-messages";
-import { type ListedDocument, useDocumentList } from "./use-document-list";
-
-const connectionError =
-  "We couldn't reach the server. Check your connection and try again.";
+import { connectionError } from "./connection-error";
+import type { ListedDocument } from "./use-document-list";
 
 const uploadDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
@@ -69,12 +65,18 @@ function DocumentItem({ item }: { item: ListedDocument }) {
   );
 }
 
-/** The documents of the admin and their status (spec 07). */
-export function DocumentList() {
-  const { documents, failed, retry } = useDocumentList();
+type Props = {
+  /** Nothing until the first answer. */
+  documents: ListedDocument[] | undefined;
+  /** Whether the last request for the list failed. */
+  failed: boolean;
+  retry: () => void;
+};
 
+/** The documents of the admin and their status (spec 07). */
+export function DocumentList({ documents, failed, retry }: Props) {
   return (
-    <div className="flex w-full max-w-2xl flex-col items-start gap-3">
+    <div className="flex w-full flex-col items-start gap-3">
       {failed && (
         <>
           <p role="alert">{connectionError}</p>

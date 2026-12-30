@@ -115,8 +115,7 @@ The server needs two more variables. **An `.env.local` from before them needs
 both, or the server answers every request with 500.** `npm run build` and the
 `ingest`, `search` and `ai:check` commands need neither.
 
-Sign in at `/admin/login`. It opens `/admin/documents`, which for now only has
-the "Log out" button.
+Sign in at `/admin/login`. It opens the [documents page](#documents-page).
 
 | Variable | Value |
 |---|---|
@@ -162,6 +161,22 @@ except `GET`, `HEAD` and `OPTIONS`, it then answers 403 unless the host and
 port of `Origin` are those of the request: `X-Forwarded-Host`, or `Host` without
 it ([ADR 0017](docs/adr/0017-admin-route-protection.md)). Every response gets
 `Cache-Control: no-store`.
+
+## Documents page
+
+`/admin/documents` uploads help documents and lists them, newest first, each with
+its status (processing, ready or failed), page count and upload date. A failed
+document shows why. The "Log out" button ends the session.
+
+To upload, choose one PDF in "PDF file" and press "Upload". The limits are 10 MB
+and 200 pages, and the PDF must have text and no password. Only one document is
+processed at a time. The page checks the size before it sends the file; the
+server checks everything again, and the page shows why a file was refused.
+
+The document is processed while the upload request runs, and the list is
+refreshed every 3 seconds. If the connection is lost, the list shows what really
+happened: an upload that reached the server is still processed. When the session
+has ended, the page offers a link to sign in again.
 
 ## Documents from the command line
 

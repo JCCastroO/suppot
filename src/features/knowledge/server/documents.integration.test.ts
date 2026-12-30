@@ -514,7 +514,7 @@ describe("deleteDocument", () => {
 describe("the public API", () => {
   it("exports import, search, listing, deletion, their handlers and the list only", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
-      "DocumentList",
+      "DocumentsPanel",
       "deleteDocument",
       "getDocuments",
       "ingestDocument",
