@@ -49,9 +49,7 @@ const answerWith = (...documents: object[]) =>
 
 /** The list with its data, as the page shows it, without the upload. */
 function LoadedList() {
-  const { documents, failed, retry } = useDocumentList();
-
-  return <DocumentList documents={documents} failed={failed} retry={retry} />;
+  return <DocumentList {...useDocumentList()} />;
 }
 
 /** Lets the given time pass, and what is waiting for an answer finish. */

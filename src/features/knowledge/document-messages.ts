@@ -29,3 +29,10 @@ export const documentMessages = {
     "Processing took too long. Try again, or split the file.",
   INTERNAL_ERROR: "Something went wrong. Try again.",
 } as const satisfies Record<DocumentErrorCode, string>;
+
+/** The message of a code from the server, which may be one not known here. */
+export function messageOfCode(code: string | null): string {
+  return code && Object.hasOwn(documentMessages, code)
+    ? documentMessages[code as keyof typeof documentMessages]
+    : documentMessages.INTERNAL_ERROR;
+}
