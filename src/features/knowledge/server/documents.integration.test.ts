@@ -520,6 +520,7 @@ describe("the public API", () => {
       "listDocuments",
       "removeDocument",
       "searchChunks",
+      "uploadDocument",
     ]);
   });
 });
