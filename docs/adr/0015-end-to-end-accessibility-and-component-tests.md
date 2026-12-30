@@ -15,6 +15,8 @@ Spec 06 adds the first pages with a form, a session and redirects. Vitest runs i
 | `@testing-library/react`, `@testing-library/dom` | development | Tests of Client Components by role and text |
 | `jsdom` | development | DOM for the component tests |
 
+Installed and checked on Node 24.19.0: `@playwright/test` 1.66.1 and `@axe-core/playwright` 4.14.1. The other three are added with the first component test.
+
 All are pinned at install to an exact version, as in ADR 0009. The versions, and that they support Node 24, React 19 and Vitest 5, are checked when they are installed. The Next.js guide says that jsdom 31 needs Node 24.15 or later.
 
 **End-to-end tests** are named `*.e2e.ts` and sit in `tests/e2e/`. Vitest does not match that name, so its configuration stays as it is. They see the app only over HTTP and import nothing from `src/`, where `server-only` would throw.
