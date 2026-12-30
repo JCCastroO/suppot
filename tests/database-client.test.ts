@@ -88,3 +88,25 @@ describe("getPool", () => {
     expect(options).not.toHaveProperty("options");
   });
 });
+
+describe("closePool", () => {
+  it("ends the pool and forgets it", async () => {
+    vi.stubEnv("DATABASE_URL", url);
+    const { closePool, getPool } = await import("@/shared/db/client");
+    const pool = getPool();
+
+    await closePool();
+
+    expect(pool.ended).toBe(true);
+    expect(globalThis).not.toHaveProperty("suppotPool");
+  });
+
+  it("does nothing, and reads no variable, when no pool was created", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    const { closePool } = await import("@/shared/db/client");
+
+    await expect(closePool()).resolves.toBeUndefined();
+
+    expect(globalThis).not.toHaveProperty("suppotPool");
+  });
+});
