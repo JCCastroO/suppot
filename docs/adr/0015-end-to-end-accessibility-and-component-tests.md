@@ -15,7 +15,7 @@ Spec 06 adds the first pages with a form, a session and redirects. Vitest runs i
 | `@testing-library/react`, `@testing-library/dom` | development | Tests of Client Components by role and text |
 | `jsdom` | development | DOM for the component tests |
 
-Installed and checked on Node 24.19.0: `@playwright/test` 1.66.1 and `@axe-core/playwright` 4.14.1. The other three are added with the first component test.
+Installed and checked on Node 24.19.0: `@playwright/test` 1.66.1 and `@axe-core/playwright` 4.14.1. The other three were added with the first component test, checked on Node 24.19.0, React 19.3.1 and Vitest 5.1.2: `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2 and `jsdom` 31.3.0. jsdom 31.3.0 needs Node 24.15 or later in the Node 24 line.
 
 All are pinned at install to an exact version, as in ADR 0009. The versions, and that they support Node 24, React 19 and Vitest 5, are checked when they are installed. The Next.js guide says that jsdom 31 needs Node 24.15 or later.
 

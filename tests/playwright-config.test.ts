@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import packageJson from "../package.json";
 import config from "../playwright.config";
-import { fakeAdminEnv } from "./support/admin-env";
+import { signInAdminEnv } from "./support/admin-env";
 import { emptyVariables } from "./support/e2e-env";
 
 // The harness of the end-to-end tests (ADR 0015). `npm run test:e2e` runs them.
@@ -62,7 +62,7 @@ describe("the end-to-end harness", () => {
       ...Object.fromEntries(names.map((name) => [name, ""])),
       AI_PROVIDER: "fake",
       DATABASE_URL: "postgres://e2e:e2e@127.0.0.1:1/e2e",
-      ...fakeAdminEnv,
+      ...signInAdminEnv,
     });
   });
 
