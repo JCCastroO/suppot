@@ -52,7 +52,7 @@ afterAll(async () => {
 });
 
 const rows = () =>
-  getDb().select().from(usageDaily).orderBy(asc(usageDaily.date));
+  getDb().select().from(usageDaily).orderBy(asc(usageDaily.date), asc(usageDaily.subject));
 
 const row = (
   date: string,
@@ -98,6 +98,20 @@ describe("settleUsage", () => {
     // The other reservation is not settled, and keeps its cost.
     expect(await rows()).toEqual([row("2026-03-31", 1009, 130, 8)]);
     expectNoLog();
+  });
+
+  it("changes no other row of the same day", async () => {
+    const visitor = {
+      ...row("2026-03-31", 500, 40, 20),
+      subject: "visitor:example",
+      questions: 3,
+    };
+    await getDb().insert(usageDaily).values(visitor);
+    const reservation = await reserve();
+
+    await settleUsage(reservation, usage);
+
+    expect(await rows()).toEqual([row("2026-03-31", 9, 130, 8), visitor]);
   });
 
   it("adds the tokens of a second settlement to the first", async () => {
