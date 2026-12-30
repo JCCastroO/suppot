@@ -93,6 +93,8 @@ afterEach(() => {
 describe("the public API of the feature", () => {
   it("offers no way to create or destroy a session directly", () => {
     expect(Object.keys(access).sort()).toEqual([
+      "LoginForm",
+      "LogoutButton",
       "hashPassword",
       "login",
       "logout",
