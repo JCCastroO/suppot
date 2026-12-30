@@ -30,6 +30,7 @@ describe("project setup", () => {
     expect(dependencies).toMatchObject({
       zod: expect.stringMatching(/^4\.\d+\.\d+$/),
       unpdf: "3.1.1",
+      "gpt-tokenizer": "4.1.2",
       pino: expect.stringMatching(/^10\.\d+\.\d+$/),
       vitest: expect.stringMatching(/^5\.\d+\.\d+$/),
       "eslint-plugin-boundaries": expect.stringMatching(/^7\.\d+\.\d+$/),
