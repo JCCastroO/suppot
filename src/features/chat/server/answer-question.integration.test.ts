@@ -60,13 +60,19 @@ beforeAll(async () => {
 /** What the answer model was sent, one entry per call. */
 let modelCalls: AnswerInput[] = [];
 
+/** What was searched, one entry per search. */
+let searches: string[] = [];
+
 function useProvider(
   options?: FakeProviderOptions,
   changes: Partial<AiProvider> = {},
 ) {
   const fake = { ...createFakeProvider(options), ...changes };
   vi.mocked(getAiProvider).mockReturnValue({
-    embed: fake.embed,
+    embed(texts, signal) {
+      searches.push(...texts);
+      return fake.embed(texts, signal);
+    },
     streamAnswer(input, signal) {
       modelCalls.push(input);
       return fake.streamAnswer(input, signal);
@@ -77,6 +83,7 @@ function useProvider(
 beforeEach(() => {
   vi.clearAllMocks();
   modelCalls = [];
+  searches = [];
   useProvider();
 });
 
@@ -422,6 +429,99 @@ describe("not found after the model", () => {
       expect.objectContaining({ outcome: "not_found", content: notFoundText }),
     ]);
     expect(await storedSources()).toEqual([]);
+  });
+});
+
+describe("a follow-up question", () => {
+  const answered = { deltas: ["secret five days [1]."] };
+
+  /** Asks in one conversation. The first call starts it. */
+  function conversation() {
+    let conversationId: string | undefined;
+
+    return async (text: string, options: FakeProviderOptions = answered) => {
+      useProvider(options);
+      const opened = await openAnswer({
+        visitorId: visitor,
+        conversationId,
+        question: text,
+      });
+      if (!opened.ok) throw new Error(opened.error.code);
+      conversationId = opened.value.conversationId;
+      await writeAnswer(opened.value, () => {});
+    };
+  }
+
+  const followUp = (n: number) => `${question} number ${n}`;
+
+  /** The messages of the last model call, without its excerpts and question. */
+  const sentHistory = () => modelCalls.at(-1)!.messages.slice(0, -1);
+
+  const exchangeOf = (text: string, reply = "secret five days.") => [
+    { role: "user", content: text },
+    { role: "assistant", content: reply },
+  ];
+
+  beforeEach(async () => {
+    await addDocument([closeText]);
+  });
+
+  it("is searched alone when it is the first question", async () => {
+    await conversation()(question);
+
+    expect(searches).toEqual([question]);
+    expect(sentHistory()).toEqual([]);
+  });
+
+  it("is searched with the previous question only", async () => {
+    const ask = conversation();
+    await ask(followUp(1));
+    await ask(followUp(2));
+
+    await ask("And after that?");
+
+    expect(searches.at(-1)).toBe(`${followUp(2)}\nAnd after that?`);
+  });
+
+  it("sends the last 3 exchanges, oldest first, then the question", async () => {
+    const ask = conversation();
+    for (const n of [1, 2, 3, 4]) await ask(followUp(n));
+
+    await ask("And after that?");
+
+    expect(sentHistory()).toEqual(
+      [2, 3, 4].flatMap((n) => exchangeOf(followUp(n))),
+    );
+    expect(modelCalls.at(-1)!.messages.at(-1)).toEqual({
+      role: "user",
+      content: expect.stringContaining("<question>\nAnd after that?"),
+    });
+  });
+
+  it("follows a question that was not found", async () => {
+    const ask = conversation();
+    await ask(farText);
+
+    await ask(question);
+
+    expect(searches.at(-1)).toBe(`${farText}\n${question}`);
+    expect(sentHistory()).toEqual(exchangeOf(farText, notFoundText));
+  });
+
+  it("skips failed, stopped and unanswered questions", async () => {
+    const ask = conversation();
+    await ask(followUp(1));
+    await ask(followUp(2), {
+      deltas: ["secret partial "],
+      streamError: { code: "UNAVAILABLE", afterDeltas: 1 },
+    });
+    await ask(followUp(3), { embedError: "TIMEOUT" });
+    await refuseReplies(() => ask(followUp(4)));
+
+    await ask("And after that?");
+
+    expect(searches.at(-1)).toBe(`${followUp(1)}\nAnd after that?`);
+    expect(sentHistory()).toEqual(exchangeOf(followUp(1)));
   });
 });
 

@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { Client } from "pg";
 import {
   afterAll,
@@ -24,7 +24,12 @@ import { logger } from "@/shared/lib/logger";
 import { createTestDatabase } from "../../../../tests/support/database";
 import { closePool } from "../../../../tests/support/pool";
 import type { Source } from "./check-answer";
-import { addQuestion, saveReply, startConversation } from "./conversations";
+import {
+  addQuestion,
+  findExchanges,
+  saveReply,
+  startConversation,
+} from "./conversations";
 
 // The stored conversations against a real database.
 
@@ -293,6 +298,141 @@ describe("saveReply", () => {
 
     expect(await storedMessages()).toHaveLength(1);
     expect(await storedSources()).toEqual([]);
+  });
+});
+
+describe("findExchanges", () => {
+  /** Questions of one time are ordered by their id, so each gets its own. */
+  const at = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second));
+
+  async function converse(asker = visitor) {
+    const [{ id }] = await getDb()
+      .insert(conversations)
+      .values({ visitorId: asker })
+      .returning({ id: conversations.id });
+    return id;
+  }
+
+  async function asked(
+    conversationId: string,
+    content: string,
+    second: number,
+    id?: string,
+  ) {
+    const [row] = await getDb()
+      .insert(messages)
+      .values({
+        id,
+        conversationId,
+        role: "user",
+        content,
+        createdAt: at(second),
+      })
+      .returning({ id: messages.id });
+    return row.id;
+  }
+
+  const replied = (
+    questionId: string,
+    content: string,
+    outcome: "answered" | "not_found" | "error" = "answered",
+  ) =>
+    saveReply({
+      id: crypto.randomUUID(),
+      questionId,
+      outcome,
+      content,
+      sources: [],
+    });
+
+  /** An exchange with the question `q<n>` and the answer `a<n>`. */
+  async function exchange(conversationId: string, n: number) {
+    await replied(await asked(conversationId, `q${n}`, n), `a${n}`);
+  }
+
+  const pair = (n: number) => ({ question: `q${n}`, answer: `a${n}` });
+
+  it("gives nothing for the first question, which has no reply yet", async () => {
+    const id = await converse();
+
+    expect(await findExchanges(await asked(id, "q1", 1), 3)).toEqual([]);
+  });
+
+  it("gives the last ones up to the limit, the oldest first", async () => {
+    const id = await converse();
+    for (const n of [1, 2, 3, 4]) await exchange(id, n);
+    const current = await asked(id, "now", 9);
+
+    expect(await findExchanges(current, 3)).toEqual([2, 3, 4].map(pair));
+  });
+
+  it("gives only exchanges that were answered or not found", async () => {
+    const id = await converse();
+    await exchange(id, 1);
+    await replied(await asked(id, "q2", 2), "a2", "not_found");
+    await replied(await asked(id, "failed or stopped", 3), "", "error");
+    await asked(id, "without a reply", 4);
+    const current = await asked(id, "now", 5);
+
+    expect(await findExchanges(current, 3)).toEqual([1, 2].map(pair));
+  });
+
+  it("pairs each question with its own reply, saved in any order", async () => {
+    const id = await converse();
+    const first = await asked(id, "q1", 1);
+    const second = await asked(id, "q2", 2);
+    await replied(second, "a2");
+    await replied(first, "a1");
+    const current = await asked(id, "now", 3);
+
+    expect(await findExchanges(current, 3)).toEqual([1, 2].map(pair));
+  });
+
+  it("orders questions of the same time by their id", async () => {
+    const id = await converse();
+    const low = "00000000-0000-4000-8000-000000000001";
+    const high = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+    await replied(await asked(id, "q1", 1, low), "a1");
+    await replied(await asked(id, "q2", 1, high), "a2");
+    const current = await asked(id, "now", 2);
+
+    expect(await findExchanges(current, 3)).toEqual([1, 2].map(pair));
+  });
+
+  it("splits the questions of the current one's time by their id", async () => {
+    const id = await converse();
+    const low = "00000000-0000-4000-8000-000000000001";
+    const middle = "88888888-8888-4888-8888-888888888888";
+    const high = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+    await replied(await asked(id, "q1", 1, low), "a1");
+    const current = await asked(id, "now", 1, middle);
+    await replied(await asked(id, "q2", 1, high), "a2");
+
+    expect(await findExchanges(current, 3)).toEqual([pair(1)]);
+  });
+
+  it("gives no question that was asked after the current one", async () => {
+    const id = await converse();
+    await exchange(id, 1);
+    const current = await asked(id, "now", 2);
+    await exchange(id, 3);
+
+    expect(await findExchanges(current, 3)).toEqual([pair(1)]);
+  });
+
+  it("gives nothing of another conversation", async () => {
+    const id = await converse();
+    await exchange(await converse(), 1);
+    await exchange(await converse(otherVisitor), 2);
+    const current = await asked(id, "now", 9);
+
+    expect(await findExchanges(current, 3)).toEqual([]);
+    expect(
+      await getDb()
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, id)),
+    ).toHaveLength(1);
   });
 });
 

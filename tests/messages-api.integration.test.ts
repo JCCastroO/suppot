@@ -313,6 +313,33 @@ describe("the visitor cookie", () => {
   });
 });
 
+describe("a follow-up question", () => {
+  it("is searched with the previous one, and the model sees the first exchange", async () => {
+    const fake = createFakeProvider({ deltas: ["secret five days [1]."] });
+    const embed = vi.fn(fake.embed);
+    const streamAnswer = vi.fn(fake.streamAnswer);
+    useProvider(undefined, { embed, streamAnswer });
+    const conversationId = await startedConversation();
+
+    const events = await eventsOf(
+      await post({ question: "And after that?", conversationId }),
+    );
+
+    expect(events.at(-1)!.event).toBe("done");
+    expect(embed).toHaveBeenCalledTimes(2);
+    expect(embed.mock.calls[1][0]).toEqual([`${question}\nAnd after that?`]);
+    expect(streamAnswer).toHaveBeenCalledTimes(2);
+    expect(streamAnswer.mock.calls[1][0].messages).toEqual([
+      { role: "user", content: question },
+      { role: "assistant", content: "secret five days." },
+      {
+        role: "user",
+        content: expect.stringContaining("<question>\nAnd after that?"),
+      },
+    ]);
+  });
+});
+
 describe("the event stream", () => {
   it("has the headers of an event stream", async () => {
     const response = await post({ question });
