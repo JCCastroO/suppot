@@ -160,7 +160,8 @@ export const POST = adminRoute(async (request) => { /* ... */ });
 It does what `route` does, and answers 401 without a session. For every method
 except `GET`, `HEAD` and `OPTIONS`, it then answers 403 unless the host and
 port of `Origin` are those of the request: `X-Forwarded-Host`, or `Host` without
-it ([ADR 0017](docs/adr/0017-admin-route-protection.md)).
+it ([ADR 0017](docs/adr/0017-admin-route-protection.md)). Every response gets
+`Cache-Control: no-store`.
 
 ## Documents from the command line
 

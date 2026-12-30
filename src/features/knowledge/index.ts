@@ -1,3 +1,4 @@
+export { getDocuments, removeDocument } from "./server/document-routes";
 export {
   deleteDocument,
   listDocuments,

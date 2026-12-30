@@ -311,7 +311,10 @@ describe("every admin page", () => {
 });
 
 describe("every admin route handler", () => {
-  // There is none until spec 07.
+  it("is found", () => {
+    expect(adminHandlers).not.toEqual([]);
+  });
+
   it("answers 401 UNAUTHORIZED without a session", async () => {
     const problems: string[] = [];
     for (const appRoute of adminHandlers) {
