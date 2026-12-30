@@ -51,12 +51,17 @@ describe("the README", () => {
 
   it.each([
     "A pull request is required, with 0 required approvals",
-    "`quality`, `test`, `migrations` and `build` are required",
+    "`quality`, `test`, `migrations`, `build` and `e2e` are required",
     "Branches must be up to date before merging",
     "apply to administrators",
     "Force pushes and deletion are blocked",
   ])("lists the branch protection setting: %s", (setting) => {
     expect(readme).toContain(setting);
+  });
+
+  it("says how to install the browser and run the end-to-end tests", () => {
+    expect(readme).toContain("npx playwright install chromium");
+    expect(readme).toContain("npm run test:e2e");
   });
 
   it("says to generate migrations locally when db:generate asks", () => {
