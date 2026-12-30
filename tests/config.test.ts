@@ -8,6 +8,8 @@ import {
   validateConfig,
 } from "@/shared/config";
 
+import { fakeAdminEnv } from "./support/admin-env";
+
 const schema = z.object({
   EXAMPLE_URL: z.url(),
   EXAMPLE_LIMIT: z.coerce.number().int().positive().default(20),
@@ -82,7 +84,12 @@ describe("a rule across variables", () => {
 
 describe("configuration groups", () => {
   // The other runtime groups, so that only the database one can fail.
-  beforeEach(() => vi.stubEnv("AI_PROVIDER", "fake"));
+  beforeEach(() => {
+    vi.stubEnv("AI_PROVIDER", "fake");
+    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+      vi.stubEnv(name, value);
+    }
+  });
 
   it("reads nothing until first use, then caches the result", () => {
     const get = configGroup(schema);

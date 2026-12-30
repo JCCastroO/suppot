@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
+import { fakeAdminEnv } from "./tests/support/admin-env";
 import { emptyVariables } from "./tests/support/e2e-env";
 
 // The tests need no real secret, OpenAI call, Docker or .env.local (ADR 0015).
@@ -33,6 +34,7 @@ export default defineConfig({
       AI_PROVIDER: "fake",
       // Nothing listens on port 1.
       DATABASE_URL: "postgres://e2e:e2e@127.0.0.1:1/e2e",
+      ...fakeAdminEnv,
     },
   },
 });

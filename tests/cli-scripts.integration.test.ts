@@ -93,7 +93,7 @@ function run(
   // Nothing of this process reaches the script, least of all a real database.
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(DATABASE_|AI_|OPENAI_|RETRIEVAL_)/.test(name),
+      ([name]) => !/^(DATABASE_|AI_|OPENAI_|RETRIEVAL_|ADMIN_|SESSION_)/.test(name),
     ),
   );
 
@@ -266,6 +266,16 @@ describe("npm run ingest", { timeout: 60_000 }, () => {
 });
 
 describe("npm run search", { timeout: 60_000 }, () => {
+  it("needs neither ADMIN_PASSWORD_HASH nor SESSION_SECRET, as ingest", () => {
+    const variables = { DATABASE_URL: database.url, AI_PROVIDER: "fake" };
+
+    const ingested = run("ingest", [demo(names[0])], { variables });
+    const searched = run("search", ["refunds"], { variables });
+
+    expect(ingested.stderr + searched.stderr).toBe("");
+    expect([ingested.status, searched.status]).toEqual([0, 0]);
+  });
+
   it("prints the document, page and similarity of each result", () => {
     run("ingest", [demo("refund-policy.pdf")]);
 

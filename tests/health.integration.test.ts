@@ -17,6 +17,7 @@ import { validateConfig } from "@/shared/config";
 import { getDb, getPool } from "@/shared/db/client";
 import { chunks, documents } from "@/shared/db/schema";
 
+import { fakeAdminEnv } from "./support/admin-env";
 import { createTestDatabase } from "./support/database";
 import { closePool } from "./support/pool";
 import { databaseUrl, runOnServer } from "./support/server";
@@ -46,6 +47,9 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL", database.url);
   vi.stubEnv("DATABASE_URL_DIRECT", "");
   vi.stubEnv("AI_PROVIDER", "fake");
+  for (const [name, value] of Object.entries(fakeAdminEnv)) {
+    vi.stubEnv(name, value);
+  }
 });
 
 afterEach(async () => {
