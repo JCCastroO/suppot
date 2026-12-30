@@ -22,9 +22,16 @@ describe("error mapping", () => {
     ["FORBIDDEN", 403],
     ["NOT_FOUND", 404],
     ["PROCESSING_BUSY", 409],
+    ["DOCUMENT_DELETED", 409],
     ["DOCUMENT_TOO_LARGE", 413],
+    ["NOT_A_PDF", 415],
+    ["TOO_MANY_PAGES", 422],
+    ["PDF_ENCRYPTED", 422],
+    ["NO_TEXT_FOUND", 422],
     ["LIMIT_REACHED", 429],
+    ["EMBEDDING_FAILED", 502],
     ["SERVICE_UNAVAILABLE", 503],
+    ["PROCESSING_TIMEOUT", 504],
   ])("maps %s to %i", async (code, status) => {
     const response = respond(code, "Explained.");
 
