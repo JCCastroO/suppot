@@ -37,8 +37,11 @@ npm i unpdf gpt-tokenizer
 | Rule | Value | Error code |
 |---|---|---|
 | File size | 10 MB | `DOCUMENT_TOO_LARGE` |
+| Memory needed to read the file | 256 MB of JavaScript heap | `DOCUMENT_TOO_LARGE` |
 | Pages | 200 | `TOO_MANY_PAGES` |
 | Real PDF signature (`%PDF-`) | required | `NOT_A_PDF` |
+| A file or page that cannot be read, or damage that the parser reports: an invalid stream, an unsupported filter or a missing font | rejected | `NOT_A_PDF` |
+| Time to read the text | the deadline of the import | `PROCESSING_TIMEOUT` |
 | Extracted text | 2,000,000 characters | `DOCUMENT_TOO_LARGE` |
 | Encrypted file that needs a password to open | rejected; restrictions alone, such as no printing, are accepted | `PDF_ENCRYPTED` |
 | No extractable text | rejected | `NO_TEXT_FOUND` |
@@ -91,3 +94,4 @@ Create four short PDFs for the fictional store Northwind Outfitters: refunds, sh
 
 - Tables often lose their layout when extracted. Read the extracted text before tuning anything else.
 - Never build SQL by joining strings, including vectors.
+- Known limit: damage that the PDF library does not signal, such as truncated compressed data, can leave a page empty or partial (ADR 0014).
