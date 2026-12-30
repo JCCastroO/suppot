@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import { parseEnv } from "@/shared/config";
+import { aiSchema } from "@/shared/config/ai";
+
 import { costInMicros, type TokenCounts } from "./cost";
 
-// Per 1M tokens, in millionths of a dollar: input 100,000, output 500,000 and
-// embedding 20,000 (src/shared/ai/prices.ts).
+// The default models. Per 1M tokens, in millionths of a dollar: input 100,000,
+// output 500,000 and embedding 20,000 (src/shared/ai/prices.ts).
+const { OPENAI_ANSWER_MODEL, OPENAI_EMBEDDING_MODEL } = parseEnv(aiSchema, {
+  AI_PROVIDER: "fake",
+});
 const models = {
-  answer: "gpt-6-luna",
-  embedding: "text-embedding-3-small",
-} as const;
+  answer: OPENAI_ANSWER_MODEL,
+  embedding: OPENAI_EMBEDDING_MODEL,
+};
 
 const cost = (tokens: TokenCounts) => costInMicros(tokens, models);
 
