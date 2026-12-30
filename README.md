@@ -164,9 +164,10 @@ it ([ADR 0017](docs/adr/0017-admin-route-protection.md)). Every response gets
 
 ## Documents page
 
-`/admin/documents` uploads help documents and lists them, newest first, each with
-its status (processing, ready or failed), page count and upload date. A failed
-document shows why. The "Log out" button ends the session.
+`/admin/documents` uploads, lists and deletes help documents. The list is newest
+first, each document with its status (processing, ready or failed), page count
+and upload date. A failed document shows why. The "Log out" button ends the
+session.
 
 To upload, choose one PDF in "PDF file" and press "Upload". The limits are 10 MB
 and 200 pages, and the PDF must have text and no password. Only one document is
@@ -177,6 +178,11 @@ The document is processed while the upload request runs, and the list is
 refreshed every 3 seconds. If the connection is lost, the list shows what really
 happened: an upload that reached the server is still processed. When the session
 has ended, the page offers a link to sign in again.
+
+To delete a document, press its "Delete" button and confirm. It is no longer
+used in new answers, and past conversations keep the excerpts they quoted. A
+delete cannot be undone. A processing document has no button: one that is stuck
+becomes failed after 10 minutes, and can then be deleted.
 
 ## Documents from the command line
 
