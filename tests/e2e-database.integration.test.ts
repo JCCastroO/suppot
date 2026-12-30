@@ -2,7 +2,11 @@ import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createTestDatabase } from "./support/database";
-import { insertDocument, resetDatabase } from "./support/e2e-database";
+import {
+  insertDocument,
+  markDocumentReady,
+  resetDatabase,
+} from "./support/e2e-database";
 
 // The data helper of the end-to-end tests (ADR 0019).
 
@@ -62,6 +66,23 @@ describe("the data of the end-to-end tests", () => {
     expect(rows).toEqual([{ page_count: 4, error_code: "NO_TEXT_FOUND" }]);
   });
 
+  it("marks one document as ready, with its page count", async () => {
+    vi.stubEnv("E2E_DATABASE_URL", database.url);
+    await resetDatabase();
+    const id = await insertDocument({ name: "a.pdf", status: "processing" });
+    await insertDocument({ name: "b.pdf", status: "failed" });
+
+    await markDocumentReady(id, 7);
+
+    const { rows } = await client.query(
+      "SELECT name, status, page_count FROM documents ORDER BY name",
+    );
+    expect(rows).toEqual([
+      { name: "a.pdf", status: "ready", page_count: 7 },
+      { name: "b.pdf", status: "failed", page_count: null },
+    ]);
+  });
+
   it("empties every table, also those that no document owns", async () => {
     vi.stubEnv("E2E_DATABASE_URL", database.url);
     await insertDocument({ name: "old.pdf", status: "ready" });
@@ -82,6 +103,7 @@ describe("the data of the end-to-end tests", () => {
   it.each([
     ["resetDatabase", () => resetDatabase()],
     ["insertDocument", () => insertDocument({ name: "a.pdf", status: "ready" })],
+    ["markDocumentReady", () => markDocumentReady("any", 1)],
   ])("stops %s without E2E_DATABASE_URL", async (_, use) => {
     vi.stubEnv("E2E_DATABASE_URL", database.url);
     await resetDatabase();
