@@ -317,6 +317,19 @@ it.each<AiErrorCode>([
   ).toEqual({ ok: false, error: { code, message: expect.any(String) } });
 });
 
+it("passes its signal to the embedding call", async () => {
+  const embed = vi.fn(provider.embed);
+  const { signal } = new AbortController();
+
+  await findSimilarChunks(
+    "a question",
+    { provider: { ...provider, embed }, topK: 5 },
+    signal,
+  );
+
+  expect(embed).toHaveBeenCalledWith(["a question"], signal);
+});
+
 it("binds the vector and every value as parameters", async () => {
   await addDocument("a.pdf", [
     { page: 1, similarity: 0.9 },
@@ -376,6 +389,23 @@ describe("logs", () => {
         durationMs: expect.any(Number),
       }),
     ]);
+  });
+
+  it("hold nothing of a search that its caller cancelled", async () => {
+    let output = "";
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      output += String(chunk);
+      return true;
+    });
+
+    const result = await searchChunks(question, AbortSignal.abort());
+
+    vi.restoreAllMocks();
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "UNAVAILABLE" },
+    });
+    expect(output).toBe("");
   });
 
   it("hold the code of a failed embedding, never the question", async () => {

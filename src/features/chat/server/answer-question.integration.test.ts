@@ -639,6 +639,190 @@ describe("error", () => {
   });
 });
 
+/** Resolves when the signal aborts. */
+function aborted(signal: AbortSignal | undefined): Promise<void> {
+  if (!signal) throw new Error("The call got no signal.");
+  return new Promise((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+}
+
+describe("a disconnect", () => {
+  beforeEach(async () => {
+    await addDocument([closeText]);
+  });
+
+  /** Opens a question and answers it with a signal that `visitorLeaves`. */
+  async function start() {
+    const opened = await open();
+    const events: ChatEvent[] = [];
+    const controller = new AbortController();
+    const output = captureOutput();
+
+    return {
+      opened,
+      events,
+      output,
+      signal: controller.signal,
+      visitorLeaves: () => controller.abort(),
+      write: () =>
+        writeAnswer(
+          opened,
+          (event) => events.push(event),
+          controller.signal,
+        ),
+    };
+  }
+
+  /** One error reply, the reason in the log, and no failure of the provider. */
+  async function expectDisconnected({
+    opened,
+    output,
+  }: Awaited<ReturnType<typeof start>>) {
+    await expectErrorReply(opened.replyId);
+    const lines = output.lines();
+    const saved = lines.find((line) => line.msg === "Answer saved");
+    expect(saved).toMatchObject({
+      outcome: "error",
+      reason: "client_disconnected",
+    });
+    expect(saved).not.toHaveProperty("errorCode");
+    // Warnings and errors are above 30.
+    expect(lines.filter((line) => line.level > 30)).toEqual([]);
+    expect(output.text()).not.toContain("secret");
+  }
+
+  it("during the search aborts the embedding call and asks no model", async () => {
+    const reached = Promise.withResolvers<void>();
+    let embedSignal: AbortSignal | undefined;
+    useProvider(undefined, {
+      async embed(texts, signal) {
+        embedSignal = signal;
+        reached.resolve();
+        await aborted(signal);
+        return createFakeProvider().embed(texts, signal);
+      },
+    });
+    const run = await start();
+
+    const writing = run.write();
+    await reached.promise;
+    expect(embedSignal?.aborted).toBe(false);
+    run.visitorLeaves();
+    await writing;
+
+    expect(embedSignal?.aborted).toBe(true);
+    expect(modelCalls).toEqual([]);
+    await expectDisconnected(run);
+  });
+
+  it("asks no model when the embedding still succeeds", async () => {
+    const run = await start();
+    useProvider(undefined, {
+      async embed(texts) {
+        run.visitorLeaves();
+        return createFakeProvider().embed(texts);
+      },
+    });
+
+    await run.write();
+
+    expect(modelCalls).toEqual([]);
+    await expectDisconnected(run);
+  });
+
+  it("during the answer aborts the provider call", async () => {
+    const reached = Promise.withResolvers<void>();
+    let answerSignal: AbortSignal | undefined;
+    useProvider(undefined, {
+      async *streamAnswer(input, signal) {
+        answerSignal = signal;
+        yield { type: "delta", text: "secret five [1]" };
+        reached.resolve();
+        await aborted(signal);
+        yield* createFakeProvider().streamAnswer(input, signal);
+      },
+    });
+    const run = await start();
+
+    const writing = run.write();
+    await reached.promise;
+    expect(answerSignal?.aborted).toBe(false);
+    run.visitorLeaves();
+    await writing;
+
+    expect(answerSignal?.aborted).toBe(true);
+    await expectDisconnected(run);
+  });
+
+  it("before the answer starts asks no model", async () => {
+    const run = await start();
+    run.visitorLeaves();
+
+    await run.write();
+
+    expect(modelCalls).toEqual([]);
+    await expectDisconnected(run);
+  });
+
+  it("saves the checked answer when the model completes anyway", async () => {
+    const run = await start();
+    useProvider(undefined, {
+      async *streamAnswer() {
+        yield { type: "delta", text: "secret five days [1]." };
+        run.visitorLeaves();
+        yield { type: "completed", usage: { inputTokens: 1, outputTokens: 1 } };
+      },
+    });
+
+    await run.write();
+
+    expect(run.signal.aborted).toBe(true);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({
+        outcome: "answered",
+        content: "secret five days [1].",
+      }),
+    ]);
+    expect(await storedSources()).toHaveLength(1);
+  });
+
+  it("during the save still saves the checked answer", async () => {
+    useProvider({ deltas: ["secret five days [1]."] });
+    const run = await start();
+    const blocker = new Client({ connectionString: database.url });
+    await blocker.connect();
+
+    try {
+      await blocker.query("BEGIN");
+      // Holds the save at its sources.
+      await blocker.query("LOCK TABLE message_sources IN SHARE MODE");
+      const writing = run.write();
+      await vi.waitFor(async () => {
+        await blocker.query("SELECT pg_stat_clear_snapshot()");
+        const { rows } = await blocker.query(
+          `SELECT 1 FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(rows).toHaveLength(1);
+      }, 4000);
+
+      run.visitorLeaves();
+      await blocker.query("ROLLBACK");
+      await writing;
+    } finally {
+      await blocker.end();
+    }
+
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ outcome: "answered" }),
+    ]);
+    expect(await storedSources()).toHaveLength(1);
+    expect(saveReply).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a save that fails", () => {
   it.each([
     ["answered", {}],

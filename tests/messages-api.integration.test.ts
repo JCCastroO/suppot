@@ -26,6 +26,7 @@ import {
   conversations,
   documents,
   messages,
+  messageSources,
 } from "@/shared/db/schema";
 
 import { fakeAdminEnv } from "./support/admin-env";
@@ -153,7 +154,11 @@ const endings = () =>
     return Promise.resolve(task());
   });
 
-function post(body: unknown, headers: Record<string, string> = {}) {
+function post(
+  body: unknown,
+  headers: Record<string, string> = {},
+  signal?: AbortSignal,
+) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   return POST(
     new Request("http://localhost/api/messages", {
@@ -164,6 +169,7 @@ function post(body: unknown, headers: Record<string, string> = {}) {
         ...headers,
       },
       body: text,
+      signal,
     }),
   );
 }
@@ -462,9 +468,9 @@ describe("the event stream", () => {
 const logged = ["Chunks searched", "Answer saved"];
 
 describe("a body that nobody reads", () => {
-  async function expectStoredOnce() {
+  async function expectStoredOnce(outcome = "answered") {
     expect(await storedReplies()).toEqual([
-      expect.objectContaining({ outcome: "answered" }),
+      expect.objectContaining({ outcome }),
     ]);
   }
 
@@ -473,16 +479,18 @@ describe("a body that nobody reads", () => {
 
     await post({ question });
 
-    await vi.waitFor(expectStoredOnce);
+    await vi.waitFor(() => expectStoredOnce());
     await Promise.all(endings());
     await expectStoredOnce();
     expect(output.lines().map((line) => line.msg)).toEqual(logged);
   });
 
   it.each([
-    ["at once", false],
-    ["after its first delta", true],
-  ])("still has its reply stored once when cancelled %s", async (_, read) => {
+    // The model is not called any more.
+    ["at once", false, "error", ["Answer saved"]],
+    // The paused provider ignores the signal and completes its answer.
+    ["after its first delta", true, "answered", logged],
+  ])("has one reply when cancelled %s", async (_, read, outcome, messages) => {
     const output = captureOutput();
     const provider = usePausedProvider();
     const response = await post({ question });
@@ -496,9 +504,111 @@ describe("a body that nobody reads", () => {
     provider.release();
 
     await Promise.all(endings());
-    await expectStoredOnce();
+    await expectStoredOnce(outcome);
     // No event was sent to the closed stream, and nothing failed.
-    expect(output.lines().map((line) => line.msg)).toEqual(logged);
+    expect(output.lines().map((line) => line.msg)).toEqual(messages);
+  });
+});
+
+describe("a visitor who leaves", () => {
+  /** A provider that waits in one call until its signal aborts. */
+  function useWaitingProvider(step: "embed" | "streamAnswer") {
+    const fake = createFakeProvider();
+    const reached = Promise.withResolvers<void>();
+    const seen: AbortSignal[] = [];
+
+    const aborted = (signal?: AbortSignal) => {
+      if (!signal) throw new Error("The call got no signal.");
+      seen.push(signal);
+      reached.resolve();
+      return new Promise<void>((resolve) => {
+        if (signal.aborted) resolve();
+        else signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+    };
+
+    useProvider(
+      undefined,
+      step === "embed"
+        ? {
+            async embed(texts, signal) {
+              await aborted(signal);
+              return fake.embed(texts, signal);
+            },
+          }
+        : {
+            async *streamAnswer(input, signal) {
+              yield { type: "delta", text: "secret five [1]" };
+              await aborted(signal);
+              yield* fake.streamAnswer(input, signal);
+            },
+          },
+    );
+
+    return { reached: reached.promise, signal: () => seen[0] };
+  }
+
+  type Leave = (
+    request: AbortController,
+    response: Response,
+  ) => Promise<unknown> | void;
+
+  const ways: [string, Leave][] = [
+    ["the request aborts", (request) => request.abort()],
+    ["the body is cancelled", (_, response) => response.body!.cancel()],
+    [
+      "both happen",
+      async (request, response) => {
+        request.abort();
+        await response.body!.cancel();
+      },
+    ],
+  ];
+
+  const cases = (["embed", "streamAnswer"] as const).flatMap((step) =>
+    ways.map(([way, leave]) => [step, way, leave] as const),
+  );
+
+  async function expectOneErrorReply(output: ReturnType<typeof captureOutput>) {
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ outcome: "error", content: "" }),
+    ]);
+    expect(await getDb().select().from(messageSources)).toEqual([]);
+    const lines = output.lines();
+    expect(lines.at(-1)).toMatchObject({
+      msg: "Answer saved",
+      reason: "client_disconnected",
+    });
+    // Warnings and errors are above 30.
+    expect(lines.filter((line) => line.level > 30)).toEqual([]);
+  }
+
+  it.each(cases)("during %s: %s", async (step, _, leave) => {
+    const output = captureOutput();
+    const provider = useWaitingProvider(step);
+    const request = new AbortController();
+    const response = await post({ question }, {}, request.signal);
+    await provider.reached;
+    expect(provider.signal()?.aborted).toBe(false);
+
+    await leave(request, response);
+    await Promise.all(endings());
+
+    expect(provider.signal()?.aborted).toBe(true);
+    expect(providerCalls).toEqual(
+      step === "embed" ? ["embed"] : ["embed", "streamAnswer"],
+    );
+    await expectOneErrorReply(output);
+  });
+
+  it("before the answer starts gets one error reply and no model", async () => {
+    const output = captureOutput();
+
+    await post({ question }, {}, AbortSignal.abort());
+    await Promise.all(endings());
+
+    expect(providerCalls).not.toContain("streamAnswer");
+    await expectOneErrorReply(output);
   });
 });
 
