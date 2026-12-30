@@ -208,6 +208,32 @@ describe("lint boundaries", { timeout: 60_000 }, () => {
     });
   });
 
+  describe.each([
+    { file: "tests/e2e/a.e2e.ts", toRoot: "../.." },
+    { file: "playwright.config.ts", toRoot: "." },
+  ])("$file", ({ file, toRoot }) => {
+    it("can import a test helper and packages", async () => {
+      const code = [
+        from(`${toRoot}/tests/support/database`),
+        from("@playwright/test"),
+      ].join("\n");
+
+      expect(await lint(file, code)).toEqual([]);
+    });
+
+    it.each([
+      "@/features/chat",
+      "@/shared/ui/fonts/LICENSE.txt",
+      "src/instrumentation",
+    ])("cannot import %s", async (target) => {
+      const specifier = target.startsWith("src/")
+        ? `${toRoot}/${target}`
+        : target;
+
+      expect(await lint(file, from(specifier))).toEqual([boundaries]);
+    });
+  });
+
   describe("the OpenAI SDK", () => {
     const imports = [
       'import "openai";',

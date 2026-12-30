@@ -65,6 +65,16 @@ const dependencyPolicies = [
     from: { element: { type: "scripts" } },
     allow: { to: [featureApi(), sharedLayer] },
   },
+  // End-to-end tests see the app only over HTTP (ADR 0015), and so does their
+  // configuration: they import test helpers, and nothing from src/.
+  {
+    from: { element: { type: "e2e" } },
+    allow: { to: { element: { type: "tests" } } },
+  },
+  {
+    from: { file: { categories: "playwright-config" } },
+    allow: { to: { element: { type: "tests" } } },
+  },
   {
     from: { element: { type: "tests" } },
     allow: {
@@ -83,7 +93,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    files: ["{src,scripts,tests}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    files: [
+      "{src,scripts,tests}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
+      "playwright.config.ts",
+    ],
     plugins: { boundaries },
     settings: {
       "boundaries/root-path": import.meta.dirname,
@@ -98,11 +111,14 @@ const eslintConfig = defineConfig([
         },
         { type: "shared", pattern: "src/shared" },
         { type: "scripts", pattern: "scripts" },
+        // Before "tests": the first matching pattern wins.
+        { type: "e2e", pattern: "tests/e2e" },
         { type: "tests", pattern: "tests" },
       ].map((element) => ({ ...element, partialMatch: false })),
       "boundaries/files": [
         { category: "instrumentation", pattern: "src/instrumentation.ts" },
         { category: "root-file", pattern: "*" },
+        { category: "playwright-config", pattern: "playwright.config.ts" },
         { category: "test", pattern: "src/features/**/*.test.{ts,tsx}" },
         { category: "openai-adapter", pattern: "src/shared/ai/**" },
       ],
@@ -142,6 +158,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Output of Playwright.
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
   ]),
 ]);
 
