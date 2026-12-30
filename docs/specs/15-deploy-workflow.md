@@ -87,3 +87,4 @@ Do not ask the paid model a question in this check.
 - With `workflow_run`, check that the CI result was `success` and use the commit that CI tested, not the newest one.
 - `az` alone does not load the database URL safely. Mask it with `::add-mask::` before writing it to the job environment.
 - `GET /api/health` must run at request time. Use `await connection()`, or the build may store its response.
+- After the first deployment by this workflow, repeat by hand the upload of the 200-page manual on the public host (see stage 07). It is not part of the check after deploy, because it calls the paid model.

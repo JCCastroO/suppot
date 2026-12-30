@@ -70,3 +70,20 @@ Empty, uploading, processing, ready, failed, deleting, connection error.
 
 - Azure Container Apps ends a request after 240 seconds. Measure a 200-page PDF and lower the page limit if it gets close.
 - Refresh the list by polling every few seconds, only while a document is processing.
+
+## Measured: 200 pages against the request limit
+
+The page limit stays at 200. A synthetic manual of 200 pages (about 128,000 words, 401 chunks, 161,000 embedded tokens), made by `npm run manual:generate -- <file.pdf>`, was imported through `POST /api/documents` with the real OpenAI provider. The built server (`next start`) had 0.5 CPU and 1 GiB of memory.
+
+| Measure, over 3 runs | Result |
+|---|---|
+| Reading the text | 2.0 s |
+| Embedding | 4.5 to 5.7 s |
+| Whole import | 7.3 to 8.5 s |
+| Plus the upload of 10 MB at 5 Mbit/s (17 s) | at most 26 s, below 230 s |
+| Peak memory of the container (`memory.peak`) | 254 MiB |
+| Peak resident memory of the server process (`VmHWM`) | 326 MiB |
+
+One more run, with the file padded to 10 MB, imported in 6.7 s and peaked at 278 MiB (`memory.peak`) and 352 MiB (`VmHWM`).
+
+This was a local Docker CPU quota on an AMD Ryzen 5 5600G, with a local database. It only approximates Azure and Neon, so stages 14 and 15 repeat the upload on the public host. A PDF with embedded fonts and images can take longer to read than this one.

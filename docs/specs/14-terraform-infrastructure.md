@@ -142,3 +142,4 @@ az containerapp hostname bind \
 - Keep the Cloudflare record on "DNS only". The proxy blocks issuing and renewing the managed certificate.
 - The free Container Apps allowance is shared by the whole Azure subscription. Check your other apps first.
 - Use your personal Azure subscription, never an employer's or a client's.
+- Once the app is reachable, upload the 200-page manual of `npm run manual:generate -- <file.pdf>` on the public host, with the real OpenAI provider. It must end as `ready` within 230 seconds. Stage 07 measured it only on a local machine.
