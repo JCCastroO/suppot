@@ -1,0 +1,59 @@
+// Reads the body of `POST /api/messages`. The question is a customer's text:
+// never log it or put it in a message.
+
+import { z } from "zod";
+
+import { err, ok, type Result } from "@/shared/lib/result";
+
+const maxBodyBytes = 8 * 1024;
+
+const bodySchema = z.object({
+  conversationId: z.uuid().optional(),
+  question: z
+    .string()
+    .trim()
+    .min(1)
+    // Not .max(), which counts code points and not the length of the string.
+    .refine((question) => question.length <= 500)
+    // PostgreSQL cannot store it.
+    .refine((question) => !question.includes("\0")),
+});
+
+export type QuestionRequest = z.infer<typeof bodySchema>;
+
+const invalid = () =>
+  err("INVALID_INPUT", "Send a question of 1 to 500 characters.");
+
+const isJson = (contentType: string | null) =>
+  contentType?.split(";")[0].trim().toLowerCase() === "application/json";
+
+// The server reads no more than the length says, so checking it limits the body.
+const isSmall = (contentLength: string | null) =>
+  /^\d+$/.test(contentLength ?? "") && Number(contentLength) <= maxBodyBytes;
+
+/**
+ * The question, trimmed, and the id of its conversation if it continues one.
+ * The id is only checked for its form, not for its owner.
+ */
+export async function readQuestion(
+  request: Request,
+): Promise<Result<QuestionRequest, "INVALID_INPUT">> {
+  // Refused from the headers alone, with the body untouched.
+  if (
+    !isJson(request.headers.get("content-type")) ||
+    !isSmall(request.headers.get("content-length"))
+  ) {
+    return invalid();
+  }
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    // Not JSON, or the body broke off.
+    return invalid();
+  }
+
+  const body = bodySchema.safeParse(json);
+  return body.success ? ok(body.data) : invalid();
+}
