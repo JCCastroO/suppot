@@ -34,7 +34,7 @@ settleUsage(reservation: Reservation, usage: ActualUsage): Promise<void>
 | Code | Status | Message |
 |---|---|---|
 | `VISITOR_LIMIT` | 429 | You've reached today's question limit. Come back tomorrow. |
-| `DEMO_PAUSED` | 503 | The demo has reached its monthly budget. Watch the video to see it in action. |
+| `DEMO_PAUSED` | 503 | The demo has reached its monthly budget. It will be back next month. |
 | `BOT_CHECK_FAILED` | 400 | We couldn't verify your request. Reload the page and try again. |
 
 `VISITOR_LIMIT` also covers the IP limit.
