@@ -52,7 +52,7 @@ describe("createTestDatabase", () => {
     database = await createTestDatabase();
 
     expect(await vectorExtension()).toEqual([{ extname: "vector" }]);
-    expect(await appliedMigrations()).toHaveLength(2);
+    expect(await appliedMigrations()).toHaveLength(3);
   });
 
   it("returns an empty database on request", async () => {
@@ -83,7 +83,7 @@ describe("npm run db:migrate", { timeout: 60_000 }, () => {
       ].map((tablename) => ({ tablename })),
     );
     const records = await appliedMigrations();
-    expect(records).toHaveLength(2);
+    expect(records).toHaveLength(3);
     const schema = await columnsAndIndexes();
 
     const second = await runCommand("npm run db:migrate", { env });
