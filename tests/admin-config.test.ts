@@ -90,6 +90,7 @@ describe("ADMIN_PASSWORD_HASH", () => {
     ["an extra character at the end", `${hash}A`],
     ["a last character that no hash ends with", `${hash.slice(0, -1)}B`],
     ["a hash part pasted twice", hash + "A".repeat(43)],
+    ["a salt that is too short", hash.replace("p=1$A", "p=1$")],
     ["a salt that is too long", hash.replace("p=1$", "p=1$A")],
     [
       "a last character that no salt ends with",
@@ -97,6 +98,7 @@ describe("ADMIN_PASSWORD_HASH", () => {
     ],
     ["no memory", hash.replace("m=19456", "m=0")],
     ["too little memory", hash.replace("m=19456", "m=999")],
+    ["memory with a leading zero", hash.replace("m=19456", "m=0999")],
     ["too much memory", hash.replace("m=19456", "m=100000")],
     ["no iterations", hash.replace("t=2", "t=0")],
     ["too many iterations", hash.replace("t=2", "t=100")],
