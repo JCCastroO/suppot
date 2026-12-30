@@ -1,7 +1,8 @@
 // The rows of documents. A document in processing is the lock that allows one
 // import at a time, and it expires after 10 minutes (ADR 0003).
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { getDb } from "@/shared/db/client";
 import { chunks, documents } from "@/shared/db/schema";
@@ -12,6 +13,11 @@ import type { Chunk } from "./chunk-pages";
 export type EmbeddedChunk = Pick<Chunk, "page" | "position" | "content"> & {
   embedding: number[];
 };
+
+export type DocumentSummary = Pick<
+  typeof documents.$inferSelect,
+  "id" | "name" | "status" | "pageCount" | "errorCode" | "createdAt"
+>;
 
 const chunksPerInsert = 100;
 
@@ -106,4 +112,37 @@ export async function failDocument(
     .returning({ id: documents.id });
 
   return updated.length === 0 ? notProcessing() : ok(undefined);
+}
+
+/** All documents, newest first. */
+export async function listDocuments(): Promise<DocumentSummary[]> {
+  await expireStaleDocuments();
+
+  return getDb()
+    .select({
+      id: documents.id,
+      name: documents.name,
+      status: documents.status,
+      pageCount: documents.pageCount,
+      errorCode: documents.errorCode,
+      createdAt: documents.createdAt,
+    })
+    .from(documents)
+    .orderBy(desc(documents.createdAt), asc(documents.id));
+}
+
+/** Its chunks go with it. Message sources stay, without their chunk. */
+export async function deleteDocument(
+  id: string,
+): Promise<Result<void, "NOT_FOUND">> {
+  // The database rejects a comparison with text that is not a UUID.
+  if (z.uuid().safeParse(id).success) {
+    const deleted = await getDb()
+      .delete(documents)
+      .where(eq(documents.id, id))
+      .returning({ id: documents.id });
+    if (deleted.length > 0) return ok(undefined);
+  }
+
+  return err("NOT_FOUND", "The document was not found.");
 }

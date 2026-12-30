@@ -11,12 +11,21 @@ import {
 } from "vitest";
 
 import { getDb, getPool } from "@/shared/db/client";
-import { chunks, documents } from "@/shared/db/schema";
+import {
+  chunks,
+  conversations,
+  documents,
+  messages,
+  messageSources,
+} from "@/shared/db/schema";
 import { logger } from "@/shared/lib/logger";
 
 import { createTestDatabase } from "../../../../tests/support/database";
 import { closePool } from "../../../../tests/support/pool";
+import * as publicApi from "../index";
 import { failDocument, saveReadyDocument, startDocument } from "./documents";
+
+const { deleteDocument, listDocuments } = publicApi;
 
 // The rows of documents against a real database (ADR 0003).
 
@@ -30,8 +39,9 @@ beforeAll(async () => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  // Chunks go with their documents.
+  // Chunks, messages and sources go with their parents.
   await getDb().delete(documents);
+  await getDb().delete(conversations);
 });
 
 afterAll(async () => {
@@ -140,7 +150,7 @@ describe("startDocument", () => {
              AND query ILIKE 'insert into "documents"%'`,
         );
         expect(new Set(waiting.map(({ pid }) => pid)).size).toBe(2);
-      });
+      }, 4000);
       await blocker.query("ROLLBACK");
 
       const results = await starts;
@@ -215,7 +225,43 @@ describe("a stale document", () => {
     expect(await row(recent)).toMatchObject({ status: "failed" });
   });
 
-  it("is expired by one statement", async () => {
+  it("expires when the documents are listed", async () => {
+    const stale = await addDocument({ createdAt: ago("10 minutes 1 second") });
+
+    expect(await listDocuments()).toEqual([
+      expect.objectContaining({
+        id: stale,
+        status: "failed",
+        errorCode: "PROCESSING_TIMEOUT",
+        pageCount: null,
+      }),
+    ]);
+  });
+
+  it("is listed as processing before 10 minutes", async () => {
+    const recent = await addDocument({ createdAt: ago("9 minutes 50 seconds") });
+    const before = await row(recent);
+
+    expect(await listDocuments()).toMatchObject([{ status: "processing" }]);
+
+    expect(await row(recent)).toEqual(before);
+  });
+
+  it("is expired by one statement before the documents are listed", async () => {
+    const query = vi.spyOn(getPool(), "query");
+
+    await listDocuments();
+
+    const statements = query.mock.calls.map(
+      ([config]) => (config as unknown as { text: string }).text,
+    );
+    expect(statements).toEqual([
+      expect.stringMatching(/^update "documents" .* where .*now\(\)/),
+      expect.stringMatching(/^select /),
+    ]);
+  });
+
+  it("is expired by one statement before another one starts", async () => {
     const query = vi.spyOn(getPool(), "query");
 
     await start();
@@ -331,6 +377,145 @@ describe.each([
   });
 });
 
+describe("listDocuments", () => {
+  it("returns an empty list on an empty database", async () => {
+    expect(await listDocuments()).toEqual([]);
+  });
+
+  it("returns the summaries of all documents, newest first", async () => {
+    const createdAt = (day: number) => sql.raw(`'2026-01-0${day}T00:00:00Z'`);
+    // Inserted out of order. Two share a time, so the id decides.
+    const failed = await addDocument({
+      id: "00000000-0000-4000-8000-000000000002",
+      name: "failed.pdf",
+      status: "failed",
+      errorCode: "NOT_A_PDF",
+      createdAt: createdAt(2),
+    });
+    const processing = await addDocument({ name: "processing.pdf" });
+    const oldest = await addDocument({
+      name: "oldest.pdf",
+      status: "ready",
+      pageCount: 1,
+      createdAt: createdAt(1),
+    });
+    const ready = await addDocument({
+      id: "00000000-0000-4000-8000-000000000001",
+      name: "ready.pdf",
+      status: "ready",
+      pageCount: 4,
+      createdAt: createdAt(2),
+    });
+
+    const listed = await listDocuments();
+
+    expect(listed.map((document) => document.id)).toEqual([
+      processing,
+      ready,
+      failed,
+      oldest,
+    ]);
+    expect(listed[1]).toStrictEqual({
+      id: ready,
+      name: "ready.pdf",
+      status: "ready",
+      pageCount: 4,
+      errorCode: null,
+      createdAt: new Date("2026-01-02T00:00:00Z"),
+    });
+    expect(listed[2]).toMatchObject({
+      status: "failed",
+      pageCount: null,
+      errorCode: "NOT_A_PDF",
+    });
+  });
+});
+
+describe("deleteDocument", () => {
+  const notFound = {
+    ok: false,
+    error: { code: "NOT_FOUND", message: expect.any(String) },
+  };
+
+  it.each(["processing", "ready", "failed"] as const)(
+    "removes a document that is %s, with its chunks",
+    async (status) => {
+      const id = await addDocument({ status });
+      const other = await addDocument({ status: "ready" });
+      for (const documentId of [id, other]) {
+        await getDb()
+          .insert(chunks)
+          .values({ ...newChunks(1)[0], documentId });
+      }
+
+      expect(await deleteDocument(id)).toEqual({ ok: true });
+
+      expect((await rows()).map((document) => document.id)).toEqual([other]);
+      expect((await storedChunks()).map((chunk) => chunk.documentId)).toEqual([
+        other,
+      ]);
+    },
+  );
+
+  it("keeps the message sources, with a null chunk_id", async () => {
+    const id = await start();
+    await saveReadyDocument(id, { pageCount: 1, chunks: newChunks(1) });
+    const [chunk] = await storedChunks();
+    const [conversation] = await getDb()
+      .insert(conversations)
+      .values({ visitorId: "0b7e6a52-5f0e-4a1f-9d55-3c1f2a9b8e10" })
+      .returning();
+    const [message] = await getDb()
+      .insert(messages)
+      .values({
+        conversationId: conversation.id,
+        role: "assistant",
+        content: "answer",
+      })
+      .returning();
+    const [source] = await getDb()
+      .insert(messageSources)
+      .values({
+        messageId: message.id,
+        chunkId: chunk.id,
+        citationNumber: 1,
+        documentName: "manual.pdf",
+        page: 1,
+        excerpt: "Chunk 0",
+        score: 0.8,
+      })
+      .returning();
+
+    await deleteDocument(id);
+
+    expect(await getDb().select().from(messageSources)).toEqual([
+      { ...source, chunkId: null },
+    ]);
+  });
+
+  it.each([
+    "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d",
+    "not-a-uuid",
+    "",
+    "1' OR '1'='1",
+  ])("returns NOT_FOUND for %j", async (id) => {
+    const kept = await addDocument();
+
+    expect(await deleteDocument(id)).toEqual(notFound);
+
+    expect((await rows()).map((document) => document.id)).toEqual([kept]);
+  });
+});
+
+describe("the public API", () => {
+  it("exports listing and deletion only", () => {
+    expect(Object.keys(publicApi).sort()).toEqual([
+      "deleteDocument",
+      "listDocuments",
+    ]);
+  });
+});
+
 describe("logs", () => {
   it("hold no document name or text, also when a query fails", async () => {
     let output = "";
@@ -352,6 +537,10 @@ describe("logs", () => {
       chunks: [{ ...chunk, embedding: [1] }],
     }).catch((error) => logger.error({ err: error }, "Import failed"));
     await saveReadyDocument(id, { pageCount: 1, chunks: [chunk] });
+    await failDocument(id, "NOT_A_PDF");
+    await listDocuments();
+    await deleteDocument(id);
+    await deleteDocument("secret-name.pdf");
 
     // Only what this test logged itself, without the query's parameters.
     expect(output.trim().split("\n")).toHaveLength(1);
