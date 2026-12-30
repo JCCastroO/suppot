@@ -24,6 +24,20 @@ function expectWordBoundary(text: string, previous: ChunkRange, start: number) {
   }
 }
 
+// New text starts and ends between characters, as a reader sees them, unless a
+// character is too long to fit in a chunk beside the longest overlap.
+function expectWholeCharacters(text: string, ranges: ChunkRange[]) {
+  const characters = new Intl.Segmenter().segment(text);
+
+  for (const { newStart, end } of ranges) {
+    for (const at of [newStart, end]) {
+      const character = characters.containing(at);
+      if (!character || character.index === at) continue;
+      expect(countTokens(character.segment)).toBeGreaterThan(500 - 80);
+    }
+  }
+}
+
 // The limits, the overlaps and that no text is lost, for any page.
 function expectValid(text: string, ranges: ChunkRange[]) {
   let covered = 0;
@@ -64,6 +78,7 @@ function expectValid(text: string, ranges: ChunkRange[]) {
   });
 
   expect(covered).toBe(text.length);
+  expectWholeCharacters(text, ranges);
 }
 
 function split(text: string): ChunkRange[] {
@@ -107,6 +122,9 @@ function variedPage(seed: number): string {
     () => "USD 6.95 | 3 to 5 days",
     () => "<|endoftext|>",
     () => "é̂".repeat(1 + next(4)),
+    () => "🇧🇷".repeat(1 + next(400)),
+    () => "ที่".repeat(1 + next(900)),
+    () => "क्षि".repeat(1 + next(600)),
   ];
   // Each page favours one kind, for long runs of it.
   const favourite = next(kinds.length);
@@ -257,6 +275,41 @@ describe("splitPage", () => {
         expect(boundaries).toContain(at);
       }
     }
+  });
+
+  // The chunk has room for some code points of the next character, but not for
+  // all of it.
+  it.each([
+    ["flags", 495, "🇧🇷", 400],
+    ["combining accents", 499, "e\u0301", 1500],
+    ["Thai", 498, "ที่", 900],
+    ["Devanagari", 497, "क्षि", 600],
+    ["skin tones", 496, "👍🏽", 500],
+    ["family emoji", 484, "👨‍👩‍👧‍👦", 100],
+  ])(
+    "starts a chunk rather than cut a character that fits there: %s",
+    (_, words, character, times) => {
+      const text = "hello ".repeat(words) + character.repeat(times);
+      const boundaries = new Set(
+        [...new Intl.Segmenter().segment(text)].map(({ index }) => index),
+      );
+      boundaries.add(text.length);
+
+      for (const { start, newStart, end } of split(text)) {
+        for (const at of [start, newStart, end]) {
+          expect(boundaries).toContain(at);
+        }
+      }
+    },
+  );
+
+  // It fits in a chunk of its own, but not beside the overlap.
+  it("cuts a character that does not fit beside the overlap", () => {
+    const character = `e${"\u0301".repeat(460)}`;
+    expect(countTokens(character)).toBeGreaterThan(420);
+    expect(countTokens(character)).toBeLessThanOrEqual(500);
+
+    split(`${"hello ".repeat(495)}${character} end`);
   });
 
   it("cuts a character that is longer than a chunk between code points", () => {

@@ -161,8 +161,11 @@ export function splitPage(text: string): ChunkRange[] {
     const at = length > 0 ? wholeCodePoint(from + length) : from;
     const boundary = characterStart(at);
 
-    // A character longer than a chunk is cut between its code points.
-    return boundary > from && fits(start, boundary) ? boundary : at;
+    if (boundary > from && fits(start, boundary)) return boundary;
+    // The character may fit whole in the next chunk, so this one ends before it.
+    // With no chunk to end, it does not fit beside the overlap, and is cut
+    // between its code points.
+    return boundary <= from && chunk ? from : at;
   }
 
   function nextStartOf(open: NonNullable<typeof chunk>): number {
