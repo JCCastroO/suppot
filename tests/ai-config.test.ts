@@ -6,6 +6,8 @@ import { prices } from "@/shared/ai";
 import { ConfigError, parseEnv } from "@/shared/config";
 import { aiSchema } from "@/shared/config/ai";
 
+import { fakeAdminEnv } from "./support/admin-env";
+
 const parse = (env: Record<string, string>) => parseEnv(aiSchema, env);
 
 function failureOf(env: Record<string, string>): ConfigError {
@@ -110,6 +112,9 @@ describe("at server start", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "postgres://user:password@127.0.0.1:5432/app");
     for (const name of Object.keys(aiSchema.shape)) vi.stubEnv(name, "");
+    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+      vi.stubEnv(name, value);
+    }
   });
 
   afterEach(() => vi.unstubAllEnvs());

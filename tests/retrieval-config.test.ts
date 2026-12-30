@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseEnv } from "@/shared/config";
 import { retrievalSchema } from "@/shared/config/retrieval";
 
+import { fakeAdminEnv } from "./support/admin-env";
+
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -42,6 +44,9 @@ describe("at server start", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "postgres://user:password@127.0.0.1:5432/app");
     vi.stubEnv("AI_PROVIDER", "fake");
+    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+      vi.stubEnv(name, value);
+    }
   });
 
   afterEach(() => vi.unstubAllEnvs());

@@ -29,6 +29,8 @@ Local development uses PostgreSQL with pgvector in Docker (`compose.yaml`).
    connections.
 3. Apply the migrations: `npm run db:migrate`. It connects with
    `DATABASE_URL_DIRECT`.
+4. Before starting the app, set the two variables of
+   [Admin access](#admin-access).
 
 `docker compose down` stops the database and keeps its data.
 `docker compose down -v` also deletes the data.
@@ -53,8 +55,8 @@ when a schema change has no migration.
 
 ### Health endpoints
 
-The app needs a valid `DATABASE_URL`. Without one, the server logs the variable
-name and answers every request with 500, but the process keeps running. The app
+The app needs valid configuration, such as `DATABASE_URL`. Without it, the
+server logs the variable name and answers every request with 500, but the process keeps running. The app
 does not need `DATABASE_URL_DIRECT`.
 
 - `GET /api/health` returns 200 while the app runs. It does not use the
@@ -107,6 +109,42 @@ and prints the vector lengths, the text and the usage of both calls.
 with a message when the provider is the fake. It is not part of the tests or of
 CI.
 
+## Admin access
+
+The server needs two more variables. **An `.env.local` from before them needs
+both, or the server answers every request with 500.** `npm run build` and the
+`ingest`, `search` and `ai:check` commands need neither.
+
+| Variable | Value |
+|---|---|
+| `ADMIN_PASSWORD_HASH` | The Argon2id hash of the admin password, made by `npm run hash-password` |
+| `SESSION_SECRET` | At least 32 random characters |
+
+### The password hash
+
+```bash
+npm run hash-password
+```
+
+It asks for the password twice, without showing it, and needs no variable. The
+password has 12 to 256 characters and is not trimmed. It is never given as an
+argument, so that it stays out of the shell history. It prints the hash twice:
+
+- **For `.env.local`**, a whole `ADMIN_PASSWORD_HASH=` line in which every `$` is
+  written as `\$`. Next.js expands `$` in env files, so an unescaped hash is
+  damaged and reported as invalid.
+- **For Azure Key Vault or a process environment variable**, the hash as it is.
+  Do not escape it there: nothing removes the `\` again.
+
+### The session secret
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Put the output in `.env.local` as `SESSION_SECRET`. It has no `$`, so it needs no
+escaping.
+
 ## Documents from the command line
 
 Both commands need the database of the section above, with its migrations, and
@@ -154,7 +192,8 @@ On Linux, add `--with-deps` to also install its system packages.
 the tests of `tests/e2e/` (`*.e2e.ts`) in Chromium. It fails when something else
 already uses the port. It needs no Docker, key or `.env.local`: the variables of
 `.env.example` are emptied, the AI provider is the fake, and the database URL
-points to a closed port.
+points to a closed port. The admin password hash and the session secret are
+fake values.
 
 ## Branch protection
 

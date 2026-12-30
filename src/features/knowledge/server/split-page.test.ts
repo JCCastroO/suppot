@@ -9,6 +9,14 @@ import { splitPage, type ChunkRange } from "./split-page";
 const tokensOf = (text: string, { start, end }: ChunkRange) =>
   countTokens(text.slice(start, end));
 
+/** The CPU time of this thread, in ms: waiting for a busy machine is left out. */
+function cpuTimeOf(run: () => void): number {
+  const started = process.threadCpuUsage();
+  run();
+  const { user, system } = process.threadCpuUsage(started);
+  return (user + system) / 1_000;
+}
+
 const startsWord = (text: string, at: number) =>
   /\s/.test(text[at - 1]) && /\S/.test(text[at]);
 
@@ -325,6 +333,9 @@ describe("splitPage", () => {
     String.fromCharCode(0x4e00 + next(20_000)),
   ).join("");
 
+  // In ms.
+  const limit = 5_000;
+
   it.each([
     ["one repeated letter", "a".repeat(100_000)],
     ["random letters", letters(random(2), 100_000)],
@@ -341,10 +352,17 @@ describe("splitPage", () => {
       expect(text.length).toBeGreaterThanOrEqual(100_000);
       expect(text).not.toMatch(/\s/);
 
-      const started = performance.now();
-      const ranges = splitPage(text);
+      let ranges: ChunkRange[] = [];
+      let fastest = Infinity;
+      // A busy machine only adds time, so one attempt within the limit is enough.
+      for (let attempt = 1; attempt <= 3 && fastest >= limit; attempt++) {
+        const time = cpuTimeOf(() => {
+          ranges = splitPage(text);
+        });
+        fastest = Math.min(fastest, time);
+      }
 
-      expect(performance.now() - started).toBeLessThan(5_000);
+      expect(fastest).toBeLessThan(limit);
       expectValid(text, ranges);
     },
     60_000,

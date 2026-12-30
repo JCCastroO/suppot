@@ -1,10 +1,12 @@
 import "server-only";
 import type { z } from "zod";
 
+import { adminPasswordSchema } from "./admin-password";
 import { aiSchema } from "./ai";
 import { databaseUrlSchema } from "./database";
 import { parseEnv } from "./env";
 import { retrievalSchema } from "./retrieval";
+import { sessionSchema } from "./session";
 
 export { ConfigError, parseEnv } from "./env";
 
@@ -18,6 +20,8 @@ export function configGroup<T>(schema: z.ZodType<T>): () => T {
 export const getDatabaseConfig = configGroup(databaseUrlSchema);
 export const getAiConfig = configGroup(aiSchema);
 export const getRetrievalConfig = configGroup(retrievalSchema);
+export const getAdminPasswordConfig = configGroup(adminPasswordSchema);
+export const getSessionConfig = configGroup(sessionSchema);
 
 // The groups the running server needs. Add each new getter here, except those
 // that only a script uses.
@@ -25,6 +29,8 @@ const runtimeGroups: (() => unknown)[] = [
   getDatabaseConfig,
   getAiConfig,
   getRetrievalConfig,
+  getAdminPasswordConfig,
+  getSessionConfig,
 ];
 
 export function validateConfig(groups = runtimeGroups): void {

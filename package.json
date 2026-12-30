@@ -15,9 +15,11 @@
     "ai:check": "tsx --conditions=react-server scripts/ai-check.ts",
     "ingest": "tsx --conditions=react-server scripts/ingest.ts",
     "search": "tsx --conditions=react-server scripts/search.ts",
+    "hash-password": "tsx --conditions=react-server scripts/hash-password.ts",
     "fixtures:print": "tsx scripts/print-fixtures.ts"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "drizzle-orm": "0.45.4",
     "gpt-tokenizer": "4.1.2",
     "next": "16.5.3",

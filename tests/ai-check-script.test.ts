@@ -29,7 +29,7 @@ function check(envFile: string | undefined, args: string[] = []) {
   }
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(AI_|OPENAI_)/.test(name),
+      ([name]) => !/^(AI_|OPENAI_|ADMIN_|SESSION_)/.test(name),
     ),
   ) as NodeJS.ProcessEnv;
 
@@ -57,6 +57,7 @@ describe("npm run ai:check", () => {
     );
   });
 
+  // No run here has ADMIN_PASSWORD_HASH or SESSION_SECRET.
   it("prints the vector lengths, the answer and both usages", () => {
     const { status, stdout, stderr } = check(openai);
 
