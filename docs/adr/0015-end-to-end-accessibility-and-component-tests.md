@@ -1,0 +1,47 @@
+# 0015. End-to-end, accessibility and component tests
+
+Status: Accepted
+
+## Context
+
+Spec 06 adds the first pages with a form, a session and redirects. Vitest runs in Node, without a browser, and does not support async Server Components. Specs 07, 10 and 12 need the same kinds of test. The tests must need no real secret, no OpenAI call and no change by a developer's `.env.local`.
+
+## Decision
+
+| Library | Kind | Use |
+|---|---|---|
+| `@playwright/test` | development | End-to-end tests, in Chromium only |
+| `@axe-core/playwright` | development | Accessibility check on a real page |
+| `@testing-library/react`, `@testing-library/dom` | development | Tests of Client Components by role and text |
+| `jsdom` | development | DOM for the component tests |
+
+All are pinned at install to an exact version, as in ADR 0009. The versions, and that they support Node 24, React 19 and Vitest 5, are checked when they are installed. The Next.js guide says that jsdom 31 needs Node 24.15 or later.
+
+**End-to-end tests** are named `*.e2e.ts` and sit in `tests/e2e/`. Vitest does not match that name, so its configuration stays as it is. They see the app only over HTTP and import nothing from `src/`, where `server-only` would throw.
+
+**Server under test.** Playwright runs `next build` and `next start` on a port of its own and never reuses a running server. The host is `localhost`, because browsers accept a `Secure` cookie there without HTTPS.
+
+**Environment.** `next build` and `next start` read `.env.local`, but a variable that is already set wins, even when it is empty, and the app treats an empty value as unset (ADR 0007). So the harness sets every variable named in `.env.example` to an empty value, and then its own values. `AI_PROVIDER` is `fake`. `DATABASE_URL` points to a closed port until a test needs a database, so the tests need no Docker.
+
+**Component tests** opt in to the DOM with the comment `// @vitest-environment jsdom` in their file. All other tests keep the Node environment.
+
+**What to test where.** Rules and message mapping in Vitest. Cookies, redirects, response headers and accessibility in Playwright.
+
+**CI** has a job `e2e`, which installs Chromium and runs `npm run test:e2e`.
+
+## Alternatives considered
+
+- **Cypress.** Comparable, but Playwright is the confirmed choice and is documented for Cache Components.
+- **The development server.** Starts faster, but its caching, cookies and `Cache-Control` differ from production.
+- **`.env.test`.** `next build` and `next start` run in production mode and do not read it.
+- **A Vitest project for components.** Separates them by file name, but adds configuration for a few files.
+- **`happy-dom`.** Faster, but less complete. Speed does not matter here.
+- **Vitest browser mode.** One runner for everything, but it does not run the Next.js server.
+
+## Consequences
+
+- The app is built twice in CI, in `build` and in `e2e`.
+- axe finds only part of the accessibility problems. Keyboard use is tested separately.
+- With Cache Components, pages already visited stay hidden in the DOM. Tests use `getByRole` or filter by visibility.
+- `next start` does not serve the standalone output. Spec 13 must change the harness to start `server.js`.
+- Spec 07 must add a database to the harness.
