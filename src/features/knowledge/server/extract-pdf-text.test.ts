@@ -1,13 +1,23 @@
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Worker, type WorkerOptions } from "node:worker_threads";
+import ts from "typescript";
 import { getDocumentProxy } from "unpdf";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildPdf, type PageSpec } from "../../../../tests/support/build-pdf";
 import { readPdfPages } from "../../../../tests/support/pdf-pages";
 
-import { extractPdfText, type PdfPage } from "./extract-pdf-text";
-import { groupPdfLines } from "./group-pdf-lines";
+import {
+  extractPdfText,
+  type PdfPage,
+  type StartPdfWorker,
+} from "./extract-pdf-text";
 
+// Extraction with real worker threads. read-pdf-pages.test.ts tests the reading
+// code itself.
+//
 // The encrypted files of tests/support/pdf were made from
 // buildPdf([["Only a password opens this text."]]) with qpdf 12.2.0 (the
 // package of alpine:3.22):
@@ -15,13 +25,14 @@ import { groupPdfLines } from "./group-pdf-lines";
 //   qpdf --encrypt "" owner 256 --print=none --modify=none --extract=n \
 //     -- plain.pdf restricted.pdf
 
-vi.mock("./group-pdf-lines", { spy: true });
-
 const root = new URL("../../../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root));
 
-const extract = (bytes: Uint8Array, signal = new AbortController().signal) =>
-  extractPdfText(bytes, signal);
+const extract = (
+  bytes: Uint8Array,
+  signal = new AbortController().signal,
+  startWorker?: StartPdfWorker,
+) => extractPdfText(bytes, signal, startWorker);
 
 async function pagesOf(bytes: Uint8Array): Promise<PdfPage[]> {
   const result = await extract(bytes);
@@ -29,10 +40,37 @@ async function pagesOf(bytes: Uint8Array): Promise<PdfPage[]> {
   return result.value;
 }
 
-async function codeOf(bytes: Uint8Array, signal?: AbortSignal) {
-  const result = await extract(bytes, signal);
+async function codeOf(
+  bytes: Uint8Array,
+  signal?: AbortSignal,
+  startWorker?: StartPdfWorker,
+) {
+  const result = await extract(bytes, signal, startWorker);
   return result.ok ? "ok" : result.error.code;
 }
+
+const onePage = () => buildPdf([["text"]]);
+
+// The production worker, or a stand-in that runs `code`.
+function workers(code?: string) {
+  const started: Worker[] = [];
+  const options: WorkerOptions[] = [];
+  const start: StartPdfWorker = (given) => {
+    const worker =
+      code === undefined
+        ? new Worker(new URL("./pdf-worker.ts", import.meta.url), given)
+        : new Worker(code, { ...given, eval: true });
+    started.push(worker);
+    options.push(given);
+    return worker;
+  };
+
+  return { start, started, options };
+}
+
+// A thread that has exited has no id.
+const running = (started: Worker[]) =>
+  started.filter((worker) => worker.threadId !== -1);
 
 // The signature followed by nothing a parser can use.
 const corrupt = Buffer.from("%PDF-1.7 MARKERSECRET garbage garbage");
@@ -43,8 +81,14 @@ function withMissingPage(): Uint8Array {
   return Buffer.from(file.replace("6 0 R] >>", "99 0 R] >>"), "latin1");
 }
 
-// A page whose content refers to an object that is not what it should be.
-const brokenContent: PageSpec = { content: "/Missing Do" };
+// PDF.js fails cleanly on this file, and also leaves a rejection unhandled.
+function leavesRejection(): Uint8Array {
+  const file = Buffer.from(buildPdf([["one"], ["two"]]))
+    .toString("latin1")
+    .replace("[4 0 R 6 0 R]", "[4 ! R 6 0 R]")
+    .replace("6 0 obj", "6 0Dobj");
+  return Buffer.from(file, "latin1");
+}
 
 // The log goes to process.stdout.
 let output: string;
@@ -62,7 +106,6 @@ beforeEach(() => {
       output += args.join(" ");
     });
   }
-  vi.mocked(groupPdfLines).mockClear();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -88,14 +131,15 @@ describe("extraction", () => {
     ["DOCUMENT_TOO_LARGE", new Uint8Array(10_485_761)],
     ["NOT_A_PDF", Buffer.from("PK this is report.pdf")],
   ])("fails with %s before parsing", async (code, bytes) => {
-    expect(await codeOf(bytes)).toBe(code);
-    // Nothing was logged, so the parser never ran.
-    expect(output).toBe("");
+    const { start, started } = workers();
+
+    expect(await codeOf(bytes, undefined, start)).toBe(code);
+    expect(started).toEqual([]);
   });
 
   it("does not reject a file of exactly 10 MB for its size", async () => {
     const pdf = new Uint8Array(10_485_760).fill(0x20);
-    pdf.set(buildPdf([["padded"]]));
+    pdf.set(onePage());
 
     expect(await codeOf(pdf)).not.toBe("DOCUMENT_TOO_LARGE");
   });
@@ -104,11 +148,8 @@ describe("extraction", () => {
     await expect(codeOf(corrupt)).resolves.toBe("NOT_A_PDF");
   });
 
-  it.each([
-    ["is missing", withMissingPage()],
-    ["has broken content", buildPdf([["one"], brokenContent])],
-  ])("fails the whole document when a page %s", async (_, pdf) => {
-    expect(await codeOf(pdf)).toBe("NOT_A_PDF");
+  it("fails the whole document when a page is missing", async () => {
+    expect(await codeOf(withMissingPage())).toBe("NOT_A_PDF");
   });
 
   it("logs the kind of the exception and never its message", async () => {
@@ -122,31 +163,99 @@ describe("extraction", () => {
     ]);
     expect(output).not.toContain("Invalid PDF structure");
   });
+});
 
-  it("does not convert an exception of our own code", async () => {
-    vi.mocked(groupPdfLines).mockImplementationOnce(() => {
-      throw new TypeError("a bug");
+describe("damage that the parser signals", () => {
+  const secret: PageSpec = ["MARKERSECRET"];
+  const shows = "BT /F1 12 Tf 72 700 Td (MARKERSECRET) Tj ET";
+  const unreadableFont = (font: string) => buildPdf([secret], { font });
+
+  it.each([
+    [
+      "a content stream that does not decompress",
+      "InvalidStream",
+      buildPdf([secret, { content: "MARKERSECRET", filter: "FlateDecode" }]),
+    ],
+    [
+      "an unsupported filter",
+      "UnsupportedFilter",
+      buildPdf([
+        secret,
+        { content: shows, filter: "MARKERSECRET" as "FlateDecode" },
+      ]),
+    ],
+    [
+      "a font that the page does not define",
+      "MissingFont",
+      buildPdf([secret, { content: shows.replace("F1", "MARKERSECRET") }]),
+    ],
+    [
+      "a font without a subtype",
+      "MissingFont",
+      unreadableFont("<< /Type /Font /BaseFont /MARKERSECRET >>"),
+    ],
+    [
+      "a font with an unknown character map",
+      "MissingFont",
+      unreadableFont(
+        "<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /MARKERSECRET /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /X /FontDescriptor << /Type /FontDescriptor /FontName /X /Flags 4 >> >>] >>",
+      ),
+    ],
+  ])("fails the document for %s", async (_, kind, pdf) => {
+    expect(await codeOf(pdf)).toBe("NOT_A_PDF");
+
+    expect(logged()).toEqual([expect.objectContaining({ kind })]);
+    expect(output).not.toContain("MARKERSECRET");
+  });
+});
+
+describe("a rejection that the parser leaves unhandled", () => {
+  const run = (script: string, ...flags: string[]) =>
+    spawnSync(process.execPath, [...flags, "-e", script], {
+      cwd: fileURLToPath(root),
+      input: Buffer.from(leavesRejection()),
+      encoding: "utf8",
     });
 
-    await expect(extract(buildPdf([["text"]]))).rejects.toThrow("a bug");
+  // Without this control, the next test could pass on a harmless file.
+  it("ends a process that parses the file itself", () => {
+    const { status, stderr } = run(`
+      const bytes = new Uint8Array(require("node:fs").readFileSync(0));
+      import("unpdf").then(async ({ getDocumentProxy }) => {
+        const document = await getDocumentProxy(bytes, { verbosity: 0 });
+        await (await document.getPage(1)).getTextContent();
+      }).catch(() => {});
+    `);
+
+    expect(status).not.toBe(0);
+    expect(stderr).toContain("Exception");
+  });
+
+  it("does not end the process that extracts the file, or print it", () => {
+    const { status, stdout, stderr } = run(
+      `
+      const bytes = require("node:fs").readFileSync(0);
+      const { extractPdfText } = require("./src/features/knowledge/server/extract-pdf-text.ts");
+      extractPdfText(bytes, new AbortController().signal).then((result) => {
+        setTimeout(() => console.log("survived", result.error.code), 200);
+      });
+    `,
+      "--conditions=react-server",
+      "--import=tsx",
+    );
+
+    expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
+    const [log, last] = stdout.trim().split("\n");
+    expect(JSON.parse(log)).toEqual(
+      expect.objectContaining({ msg: "PDF could not be read" }),
+    );
+    expect(log).not.toMatch(/bad XRef|End of file|stack/i);
+    expect(last).toBe("survived NOT_A_PDF");
   });
 });
 
 describe("limits", () => {
-  const blankPages = (count: number) =>
-    buildPdf(Array.from({ length: count }, () => ["text"]));
-
-  it("accepts 200 pages", async () => {
-    expect(await pagesOf(blankPages(200))).toHaveLength(200);
-  });
-
-  it("rejects 201 pages without extracting text", async () => {
-    expect(await codeOf(blankPages(201))).toBe("TOO_MANY_PAGES");
-    expect(groupPdfLines).not.toHaveBeenCalled();
-  });
-
-  // A page of `length` characters. PDF.js drops what falls outside a page, so
-  // the lines are of 1 point and stay inside it.
+  // Lines of 1 point, to stay inside the page: PDF.js drops the rest.
   function pageOf(length: number): PageSpec {
     const lines = Array.from({ length: Math.ceil(length / 500) }, (_, index) => {
       const text = "a".repeat(Math.min(500, length - index * 500));
@@ -155,7 +264,15 @@ describe("limits", () => {
     return { content: lines.join("") };
   }
 
-  it("accepts 2,000,000 characters", async () => {
+  it("accepts 200 pages and rejects 201", async () => {
+    const pages = (count: number) =>
+      buildPdf(Array.from({ length: count }, () => ["text"]));
+
+    expect(await pagesOf(pages(200))).toHaveLength(200);
+    expect(await codeOf(pages(201))).toBe("TOO_MANY_PAGES");
+  });
+
+  it("accepts 2,000,000 characters within the heap limit", async () => {
     const pages = await pagesOf(buildPdf([pageOf(1e6), pageOf(1e6)]));
     const text = pages.flatMap((page) => page.paragraphs.flat()).join("");
 
@@ -163,48 +280,95 @@ describe("limits", () => {
   });
 
   it("stops when the text passes 2,000,000 characters", async () => {
-    const pdf = buildPdf([pageOf(1e6), pageOf(1e6 + 1), ["never read"]]);
+    const pdf = buildPdf([pageOf(1e6), pageOf(1e6 + 1)]);
 
     expect(await codeOf(pdf)).toBe("DOCUMENT_TOO_LARGE");
-    expect(groupPdfLines).toHaveBeenCalledTimes(1);
   });
+
+  it("starts the worker with a heap of 256 MB", async () => {
+    const { start, options } = workers();
+
+    await extract(onePage(), undefined, start);
+
+    expect(options[0].resourceLimits).toEqual({ maxOldGenerationSizeMb: 256 });
+  });
+
+  it(
+    "fails with DOCUMENT_TOO_LARGE when the worker runs out of memory",
+    { timeout: 30_000 },
+    async () => {
+      const { start, started } = workers(
+        "const kept = []; for (;;) kept.push(new Array(100_000).fill(1.5));",
+      );
+
+      expect(await codeOf(onePage(), undefined, start)).toBe(
+        "DOCUMENT_TOO_LARGE",
+      );
+      expect(running(started)).toEqual([]);
+    },
+  );
 });
 
 describe("deadline", () => {
-  it("stops with PROCESSING_TIMEOUT when already aborted", async () => {
-    const code = await codeOf(buildPdf([["text"]]), AbortSignal.abort());
+  it("starts no worker when already aborted", async () => {
+    const { start, started } = workers();
+
+    const code = await codeOf(onePage(), AbortSignal.abort(), start);
 
     expect(code).toBe("PROCESSING_TIMEOUT");
-    expect(groupPdfLines).not.toHaveBeenCalled();
+    expect(started).toEqual([]);
   });
 
-  it("gives the event loop a turn between pages and then stops", async () => {
-    const controller = new AbortController();
-    vi.mocked(groupPdfLines).mockImplementationOnce(() => {
-      // Runs only if extraction yields before the next page.
-      setImmediate(() => controller.abort());
-      return [];
-    });
+  it("stops a worker that is busy, and the app keeps running", async () => {
+    const { start, started } = workers("for (;;) {}");
 
-    const code = await codeOf(
-      buildPdf([["one"], ["two"], ["three"]]),
-      controller.signal,
+    // The timer fires because the loop is not on this thread.
+    const code = await codeOf(onePage(), AbortSignal.timeout(200), start);
+
+    expect(code).toBe("PROCESSING_TIMEOUT");
+    expect(running(started)).toEqual([]);
+  });
+
+  it("stops a real extraction", async () => {
+    const controller = new AbortController();
+    const { start, started } = workers();
+    const reading = codeOf(onePage(), controller.signal, start);
+    controller.abort();
+
+    expect(await reading).toBe("PROCESSING_TIMEOUT");
+    expect(running(started)).toEqual([]);
+  });
+});
+
+describe("faults that are not the document's", () => {
+  it.each([
+    ["exits without a result", "process.exit(0)", "WorkerExit"],
+    ["throws", "throw new TypeError('MARKERSECRET')", "TypeError"],
+    [
+      "reports a bug of ours",
+      "require('node:worker_threads').parentPort.postMessage({ type: 'bug', kind: 'RangeError' })",
+      "RangeError",
+    ],
+  ])("throws when the worker %s", async (_, code, kind) => {
+    const { start, started } = workers(code);
+
+    const error = await extract(onePage(), undefined, start).catch(
+      (thrown: Error) => thrown,
     );
 
-    expect(code).toBe("PROCESSING_TIMEOUT");
-    expect(groupPdfLines).toHaveBeenCalledTimes(1);
+    expect(error).toEqual(new Error(`PDF worker failed: ${kind}`));
+    expect((error as Error).cause).toBeUndefined();
+    expect(output).not.toContain("MARKERSECRET");
+    expect(running(started)).toEqual([]);
   });
 
-  it("stops when aborted during the last page", async () => {
-    const controller = new AbortController();
-    vi.mocked(groupPdfLines).mockImplementationOnce(() => {
-      controller.abort();
-      return [];
-    });
+  it("throws when the worker cannot load", async () => {
+    const start: StartPdfWorker = (options) =>
+      new Worker(new URL("./MARKERSECRET.ts", import.meta.url), options);
 
-    const code = await codeOf(buildPdf([["one"]]), controller.signal);
-
-    expect(code).toBe("PROCESSING_TIMEOUT");
+    await expect(extract(onePage(), undefined, start)).rejects.toThrow(
+      /^PDF worker failed: ERR_MODULE_NOT_FOUND$|^PDF worker failed: MODULE_NOT_FOUND$/,
+    );
   });
 });
 
@@ -226,7 +390,8 @@ describe("encryption", () => {
 describe("memory", () => {
   it.each([
     ["a Uint8Array", new Uint8Array(buildPdf([["kept"]]))],
-    ["a Buffer", Buffer.from(buildPdf([["kept"]]))],
+    // A small Buffer is a view of a pool that other buffers use.
+    ["a pooled Buffer", Buffer.from(Buffer.from(buildPdf([["kept"]])).toString("latin1"), "latin1")],
   ])("leaves the bytes of %s readable", async (_, bytes) => {
     const before = Buffer.from(bytes).toString("latin1");
 
@@ -236,19 +401,14 @@ describe("memory", () => {
 
   it.each([
     ["success", "ok", buildPdf([["text"]])],
-    ["too many pages", "TOO_MANY_PAGES", buildPdf(Array(201).fill([]))],
     ["a broken page", "NOT_A_PDF", withMissingPage()],
     ["a file that does not open", "NOT_A_PDF", corrupt],
-  ])("releases the parser after %s", async (_, code, pdf) => {
-    const probe = await getDocumentProxy(buildPdf([[]]));
-    const prototype = Object.getPrototypeOf(
-      probe.loadingTask,
-    ) as typeof probe.loadingTask;
-    await probe.loadingTask.destroy();
-    const destroy = vi.spyOn(prototype, "destroy");
+  ])("ends the thread after %s", async (_, code, pdf) => {
+    const { start, started } = workers();
 
-    expect(await codeOf(pdf)).toBe(code);
-    expect(destroy).toHaveBeenCalled();
+    expect(await codeOf(pdf, undefined, start)).toBe(code);
+    expect(started).toHaveLength(1);
+    expect(running(started)).toEqual([]);
   });
 });
 
@@ -258,7 +418,7 @@ describe("process output", () => {
     { content: "BT /F1 12 Tf 72 700 Td (MARKERSECRET) Tj ET zzMARKERSECRET" },
   ]);
 
-  it("would hold document text if the parser could warn", async () => {
+  it("would hold document text if the parser could print", async () => {
     const document = await getDocumentProxy(new Uint8Array(warns), {
       verbosity: 1,
     });
@@ -271,14 +431,10 @@ describe("process output", () => {
   it("holds no document text", async () => {
     expect((await pagesOf(warns))[0].paragraphs).toEqual([["MARKERSECRET"]]);
     await extract(corrupt);
-    await extract(buildPdf([["MARKERSECRET"], brokenContent]));
 
     expect(output).not.toContain("MARKERSECRET");
-    // Only our own log lines.
-    expect(logged().map((line) => line.msg)).toEqual([
-      "PDF could not be read",
-      "PDF could not be read",
-    ]);
+    // Only our own log line.
+    expect(logged().map((line) => line.msg)).toEqual(["PDF could not be read"]);
   });
 });
 
@@ -339,17 +495,51 @@ describe("demo documents", () => {
   });
 });
 
-it("is the only file of the feature that imports unpdf", () => {
-  const feature = new URL("../", import.meta.url);
-  const importing = readdirSync(feature, { recursive: true, encoding: "utf8" })
-    .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
-    .filter((path) =>
-      /["']unpdf(\/[\w-]+)?["']/.test(
-        readFileSync(new URL(path.replaceAll("\\", "/"), feature), "utf8"),
-      ),
-    );
+describe("files of the feature", () => {
+  const server = new URL("./", import.meta.url);
+  const importsOf = (file: string) =>
+    ts
+      .preProcessFile(readFileSync(new URL(file, server), "utf8"), true, true)
+      .importedFiles.map(({ fileName }) => fileName);
 
-  expect(importing.map((path) => path.replaceAll("\\", "/"))).toEqual([
-    "server/extract-pdf-text.ts",
-  ]);
+  // The worker's entry and every file of the feature it reaches.
+  const workerFiles = ["pdf-worker.ts"];
+  for (const file of workerFiles) {
+    for (const name of importsOf(file)) {
+      const local = name.slice(2);
+      if (name.startsWith("./") && !workerFiles.includes(local)) {
+        workerFiles.push(local);
+      }
+    }
+  }
+
+  it("lets Node load the worker's files without a build step", () => {
+    for (const name of workerFiles.flatMap(importsOf)) {
+      expect(name).toMatch(/^(node:.+|unpdf|\.\/[\w-]+\.ts)$/);
+    }
+  });
+
+  it("copies every file of the worker into the standalone output", () => {
+    const config = read("next.config.ts").toString();
+    const listed = [...config.matchAll(/knowledge\/server\/([\w-]+\.ts)"/g)];
+
+    expect(listed.map((match) => match[1]).sort()).toEqual(
+      [...workerFiles].sort(),
+    );
+    expect(config).toContain('"./node_modules/unpdf/**/*"');
+  });
+
+  it("imports unpdf in one file only", () => {
+    const feature = new URL("../", import.meta.url);
+    const importing = readdirSync(feature, { recursive: true, encoding: "utf8" })
+      .map((path) => path.replaceAll("\\", "/"))
+      .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
+      .filter((path) =>
+        /["']unpdf(\/[\w-]+)?["']/.test(
+          readFileSync(new URL(path, feature), "utf8"),
+        ),
+      );
+
+    expect(importing).toEqual(["server/read-pdf-pages.ts"]);
+  });
 });

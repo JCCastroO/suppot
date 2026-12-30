@@ -17,7 +17,14 @@ function contentOf(lines: string[]): string {
     .join("");
 }
 
-export function buildPdf(pages: PageSpec[]): Uint8Array {
+const helvetica =
+  "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+
+/** `font` replaces the dictionary of the one font, `/F1`. */
+export function buildPdf(
+  pages: PageSpec[],
+  { font = helvetica }: { font?: string } = {},
+): Uint8Array {
   // Objects 1 to 3 are the catalog, the page tree and the font. Each page is
   // then a page object followed by its content stream.
   const pageId = (index: number) => 4 + index * 2;
@@ -26,7 +33,7 @@ export function buildPdf(pages: PageSpec[]): Uint8Array {
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages
       .map((_, index) => `${pageId(index)} 0 R`)
       .join(" ")}] >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    font,
   ];
 
   pages.forEach((page, index) => {
