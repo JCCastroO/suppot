@@ -16,12 +16,14 @@ import { fakeAdminEnv } from "../../../../tests/support/admin-env";
 import * as access from "../index";
 import { createSession, destroySession, requireAdmin } from "./session";
 
-const { cookies, unseal } = vi.hoisted(() => ({
+const { cookies, io, unseal } = vi.hoisted(() => ({
   cookies: vi.fn(),
+  io: vi.fn(),
   unseal: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/cache", () => ({ io }));
 
 // The real library, so that one test can make it fail.
 vi.mock("iron-session", async (importOriginal) => {
@@ -77,6 +79,7 @@ beforeEach(() => {
   browser = undefined;
   response = new NextResponse();
   cookies.mockReset().mockResolvedValue(store);
+  io.mockReset().mockResolvedValue(undefined);
   store.set.mockClear();
   store.delete.mockClear();
 });
@@ -319,12 +322,15 @@ describe("requireAdmin", () => {
 });
 
 describe("prerendering with Cache Components", () => {
-  it("calls cookies() before it reads the current time", async () => {
+  it("calls cookies() and io() before it reads the current time", async () => {
     await signedInCookie();
     const events: string[] = [];
     cookies.mockImplementation(async () => {
       events.push("cookies");
       return store;
+    });
+    io.mockImplementation(async () => {
+      events.push("io");
     });
     const now = Date.now();
     vi.spyOn(Date, "now").mockImplementation(() => {
@@ -334,8 +340,16 @@ describe("prerendering with Cache Components", () => {
 
     await requireAdmin();
 
-    expect(events[0]).toBe("cookies");
+    expect(events.slice(0, 2)).toEqual(["cookies", "io"]);
     expect(events).toContain("clock");
+  });
+
+  it("lets the error of io() out of requireAdmin", async () => {
+    await signedInCookie();
+    const interrupted = new Error("prerender interrupted");
+    io.mockRejectedValue(interrupted);
+
+    await expect(requireAdmin()).rejects.toBe(interrupted);
   });
 
   // Next.js stops a prerender by making cookies() throw or never resolve.

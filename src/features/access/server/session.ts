@@ -2,6 +2,7 @@
 // its expiry time. Only this feature uses iron-session.
 import "server-only";
 import { sealData, unsealData } from "iron-session";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
@@ -71,9 +72,11 @@ async function open(value: string, password: string): Promise<unknown> {
 export async function requireAdmin(): Promise<
   Result<AdminSession, "UNAUTHENTICATED">
 > {
-  // First and outside any try: this call is what stops a prerender, and the
-  // current time cannot be read before it.
+  // cookies() stops a prerender at build time. A runtime prerender, for a
+  // prefetch, resolves it, and io() stops that one. Both come before the clock
+  // is read, here and inside unsealData, and outside any try.
   const value = (await cookies()).get(cookieName)?.value;
+  await io();
   // Read even without a cookie, so that a bad secret does not look like being
   // signed out.
   const { SESSION_SECRET } = getSessionConfig();
