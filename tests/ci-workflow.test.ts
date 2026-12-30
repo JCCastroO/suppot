@@ -33,8 +33,8 @@ const commands = (job: string) =>
   [...jobs[job].matchAll(/^ +(?:- )?run: (.+)$/gm)].map((match) => match[1]);
 
 describe("the CI workflow", () => {
-  it("has the jobs quality, test, migrations and build", () => {
-    expect(jobNames).toEqual(["quality", "test", "migrations", "build"]);
+  it("has the jobs quality, test, migrations, build and e2e", () => {
+    expect(jobNames).toEqual(["quality", "test", "migrations", "build", "e2e"]);
   });
 
   it("runs on pull requests and on pushes to main only", () => {
@@ -79,6 +79,7 @@ describe("the CI workflow", () => {
       ],
     ],
     ["build", ["npm run build"]],
+    ["e2e", ["npx playwright install --with-deps chromium", "npm run test:e2e"]],
   ])("runs the checks of %s", (job, checks) => {
     expect(commands(job)).toEqual(["npm ci", ...checks]);
   });
