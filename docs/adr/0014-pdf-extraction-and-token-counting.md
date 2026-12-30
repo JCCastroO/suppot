@@ -65,7 +65,7 @@ The form that the Next.js documentation says Turbopack bundles, `new Worker(new 
 ## Consequences
 
 - A malformed or slow PDF fails its own import, and the app keeps answering. The worker still shares the container's CPU, so answers can be slower during an import.
-- Known limit: damage that PDF.js does not signal can return an empty or partial page. Examples are truncated compressed data, garbage LZW data and an image filter on a content stream.
+- Known limit: damage that PDF.js does not signal can return an empty or partial page. Examples are truncated or corrupted compressed data, garbage LZW data and an image filter on a content stream.
 - Detection depends on the wording of the library's warnings. Tests with one damaged PDF per kind of warning must pass before `unpdf` is updated.
 - A warning does not say whether text was lost, so a readable PDF with, for example, a damaged image can be refused.
 - The heap limit does not count binary buffers, which is where PDF.js keeps decompressed data. A small file that expands to a huge one can still exhaust the container's memory, which restarts it. The document then expires after 10 minutes (ADR 0003). This is a known risk. Only the admin can upload.
