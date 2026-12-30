@@ -1,0 +1,701 @@
+import { asc } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import {
+  createFakeProvider,
+  getAiProvider,
+  type AiErrorCode,
+  type AiProvider,
+  type AnswerInput,
+  type FakeProviderOptions,
+} from "@/shared/ai";
+import { getDb } from "@/shared/db/client";
+import {
+  chunks,
+  conversations,
+  documents,
+  messages,
+  messageSources,
+} from "@/shared/db/schema";
+
+import { createTestDatabase } from "../../../../tests/support/database";
+import { closePool } from "../../../../tests/support/pool";
+import { openAnswer, writeAnswer, type ChatEvent } from "../index";
+import { saveReply } from "./conversations";
+
+// The whole answer against real pgvector, with the fake provider.
+
+vi.mock("@/shared/ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/ai")>()),
+  getAiProvider: vi.fn(),
+}));
+
+// The real function, counted.
+vi.mock("./conversations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./conversations")>();
+  return { ...actual, saveReply: vi.fn(actual.saveReply) };
+});
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  vi.stubEnv("DATABASE_URL", database.url);
+  // Empty counts as unset, so that the defaults apply.
+  vi.stubEnv("RETRIEVAL_TOP_K", "");
+  vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
+});
+
+/** What the answer model was sent, one entry per call. */
+let modelCalls: AnswerInput[] = [];
+
+function useProvider(
+  options?: FakeProviderOptions,
+  changes: Partial<AiProvider> = {},
+) {
+  const fake = { ...createFakeProvider(options), ...changes };
+  vi.mocked(getAiProvider).mockReturnValue({
+    embed: fake.embed,
+    streamAnswer(input, signal) {
+      modelCalls.push(input);
+      return fake.streamAnswer(input, signal);
+    },
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  modelCalls = [];
+  useProvider();
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  // Chunks, messages and sources go with their parents.
+  await getDb().delete(documents);
+  await getDb().delete(conversations);
+});
+
+afterAll(async () => {
+  await closePool();
+  vi.unstubAllEnvs();
+  await database?.drop();
+});
+
+const visitor = "0b7e6a52-5f0e-4a1f-9d55-3c1f2a9b8e10";
+const otherVisitor = "5a1c9e3d-7b42-4f08-a6d1-92e4c0b7f315";
+const unknownId = "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d";
+
+// The fake's vectors are similar for texts that share words.
+const question = "secret refunds take how many days";
+const closeText = "secret refunds take how many days: five";
+const otherText = "secret refunds take how many days: card only";
+const farText = "bananas grow in warm climates";
+
+const notFoundText = "I couldn't find this in the help documents.";
+const notFoundDone = {
+  type: "done",
+  outcome: "not_found",
+  content: notFoundText,
+  sources: [],
+};
+
+async function addDocument(
+  contents: string[],
+  status: "ready" | "processing" | "failed" = "ready",
+) {
+  const [{ id }] = await getDb()
+    .insert(documents)
+    .values({ name: "secret-manual.pdf", status })
+    .returning({ id: documents.id });
+  const embedded = await createFakeProvider().embed(contents);
+  if (!embedded.ok) throw new Error(embedded.error.code);
+
+  const added = await getDb()
+    .insert(chunks)
+    .values(
+      contents.map((content, position) => ({
+        documentId: id,
+        // Apart, so that no continuation applies.
+        page: position * 2 + 1,
+        position,
+        content,
+        embedding: embedded.value.vectors[position],
+      })),
+    )
+    .returning({ id: chunks.id });
+
+  return added.map((chunk) => chunk.id);
+}
+
+async function open(text = question) {
+  const opened = await openAnswer({ visitorId: visitor, question: text });
+  if (!opened.ok) throw new Error(opened.error.code);
+  return opened.value;
+}
+
+async function answer(text = question) {
+  const opened = await open(text);
+  const events: ChatEvent[] = [];
+  await writeAnswer(opened, (event) => events.push(event));
+  return { opened, events };
+}
+
+const storedMessages = () =>
+  getDb().select().from(messages).orderBy(asc(messages.createdAt));
+const storedReplies = async () =>
+  (await storedMessages()).filter((row) => row.role === "assistant");
+const storedSources = () => getDb().select().from(messageSources);
+
+const types = (events: ChatEvent[]) => events.map((event) => event.type);
+
+/** The output of the logger, and of anything else that writes. */
+function captureOutput() {
+  let output = "";
+  const capture = (chunk: unknown) => {
+    output += String(chunk);
+    return true;
+  };
+  vi.spyOn(process.stdout, "write").mockImplementation(capture);
+  vi.spyOn(process.stderr, "write").mockImplementation(capture);
+
+  return {
+    text: () => output,
+    lines: () =>
+      output
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
+  };
+}
+
+/** Makes the database refuse every reply, with its values in the error. */
+async function refuseReplies(run: () => Promise<void>) {
+  await getDb().execute(
+    "ALTER TABLE messages ADD CONSTRAINT refuse CHECK (role <> 'assistant') NOT VALID",
+  );
+  try {
+    await run();
+  } finally {
+    await getDb().execute("ALTER TABLE messages DROP CONSTRAINT refuse");
+  }
+}
+
+/** Makes the search fail in the database. */
+async function breakSearch(run: () => Promise<void>) {
+  await getDb().execute("ALTER TABLE chunks RENAME TO chunks_gone");
+  try {
+    await run();
+  } finally {
+    await getDb().execute("ALTER TABLE chunks_gone RENAME TO chunks");
+  }
+}
+
+const internalError = {
+  type: "error",
+  code: "INTERNAL_ERROR",
+  message: "Something went wrong. Try again.",
+  retryable: true,
+};
+
+describe("openAnswer", () => {
+  it("saves the question and returns the three ids", async () => {
+    const result = await openAnswer({ visitorId: visitor, question });
+
+    const [saved, ...rest] = await storedMessages();
+    expect(rest).toEqual([]);
+    expect(saved).toMatchObject({ role: "user", content: question });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        conversationId: saved.conversationId,
+        questionId: saved.id,
+        replyId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/),
+        question,
+      },
+    });
+    expect(result.ok && result.value.replyId).not.toBe(saved.id);
+  });
+
+  it("adds to the visitor's conversation, with a new reply id", async () => {
+    const first = await open();
+
+    const result = await openAnswer({
+      visitorId: visitor,
+      conversationId: first.conversationId,
+      question: "And then?",
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { conversationId: first.conversationId },
+    });
+    expect(result.ok && result.value.replyId).not.toBe(first.replyId);
+    expect(await storedMessages()).toHaveLength(2);
+  });
+
+  it.each([
+    ["another visitor", undefined, otherVisitor],
+    ["an unknown conversation", unknownId, visitor],
+  ])("gives NOT_FOUND and writes nothing for %s", async (_, id, asker) => {
+    const first = await open();
+    const before = await storedMessages();
+
+    const result = await openAnswer({
+      visitorId: asker,
+      conversationId: id ?? first.conversationId,
+      question: "And then?",
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await storedMessages()).toEqual(before);
+    expect(await getDb().select().from(conversations)).toHaveLength(1);
+  });
+});
+
+describe("not found before the model", () => {
+  it.each([
+    ["there is no document", async () => {}],
+    [
+      "no document is ready",
+      async () => {
+        await addDocument([closeText], "processing");
+        await addDocument([closeText], "failed");
+      },
+    ],
+    [
+      "the best match is below the minimum",
+      async () => {
+        await addDocument([farText]);
+      },
+    ],
+  ])("is saved without a delta or a model call when %s", async (_, arrange) => {
+    await arrange();
+
+    const { opened, events } = await answer();
+
+    expect(events).toEqual([notFoundDone]);
+    expect(modelCalls).toEqual([]);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({
+        id: opened.replyId,
+        replyToId: opened.questionId,
+        outcome: "not_found",
+        content: notFoundText,
+      }),
+    ]);
+    expect(await storedSources()).toEqual([]);
+    expect(saveReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("answered", () => {
+  it("streams, saves the checked answer and sends only the cited sources", async () => {
+    const [closest] = await addDocument([closeText, otherText]);
+    useProvider({ deltas: ["secret five ", "days [1]", " [9]."] });
+
+    const { opened, events } = await answer();
+
+    expect(events).toEqual([
+      { type: "delta", text: "secret five " },
+      { type: "delta", text: "days [1]" },
+      { type: "delta", text: " [9]." },
+      {
+        type: "done",
+        outcome: "answered",
+        content: "secret five days [1].",
+        sources: [
+          {
+            citationNumber: 1,
+            documentName: "secret-manual.pdf",
+            page: 1,
+            excerpt: closeText,
+          },
+        ],
+      },
+    ]);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({
+        id: opened.replyId,
+        replyToId: opened.questionId,
+        outcome: "answered",
+        content: "secret five days [1].",
+      }),
+    ]);
+    expect(await storedSources()).toEqual([
+      expect.objectContaining({
+        messageId: opened.replyId,
+        chunkId: closest,
+        citationNumber: 1,
+        excerpt: closeText,
+      }),
+    ]);
+    expect(saveReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the model with the excerpts, the question and 400 output tokens", async () => {
+    await addDocument([closeText]);
+
+    await answer();
+
+    expect(modelCalls).toHaveLength(1);
+    expect(modelCalls[0].maxOutputTokens).toBe(400);
+    expect(modelCalls[0].messages).toEqual([
+      {
+        role: "user",
+        content: expect.stringContaining(`<question>\n${question}`),
+      },
+    ]);
+    expect(modelCalls[0].messages[0].content).toContain(closeText);
+  });
+
+  it("sends done only after the save has finished", async () => {
+    await addDocument([closeText]);
+    const opened = await open();
+    const events: ChatEvent[] = [];
+    const blocker = new Client({ connectionString: database.url });
+    await blocker.connect();
+
+    try {
+      await blocker.query("BEGIN");
+      // Holds the save at its sources.
+      await blocker.query("LOCK TABLE message_sources IN SHARE MODE");
+      const writing = writeAnswer(opened, (event) => events.push(event));
+      await vi.waitFor(async () => {
+        await blocker.query("SELECT pg_stat_clear_snapshot()");
+        const { rows } = await blocker.query(
+          `SELECT 1 FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(rows).toHaveLength(1);
+      }, 4000);
+
+      expect(types(events)).not.toContain("done");
+      await blocker.query("ROLLBACK");
+      await writing;
+    } finally {
+      await blocker.end();
+    }
+
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+  });
+});
+
+describe("not found after the model", () => {
+  it("holds NO_ANSWER back and gives the fixed text", async () => {
+    await addDocument([closeText]);
+    useProvider({ deltas: [" NO", "_ANS", "WER", "\n"] });
+
+    const { events } = await answer();
+
+    expect(events).toEqual([notFoundDone]);
+    expect(modelCalls).toHaveLength(1);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ outcome: "not_found", content: notFoundText }),
+    ]);
+    expect(await storedSources()).toEqual([]);
+  });
+
+  it("replaces an answer without a valid citation, after its deltas", async () => {
+    await addDocument([closeText]);
+    useProvider({ deltas: ["secret five days ", "[7]."] });
+
+    const { events } = await answer();
+
+    expect(events).toEqual([
+      { type: "delta", text: "secret five days " },
+      { type: "delta", text: "[7]." },
+      notFoundDone,
+    ]);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ outcome: "not_found", content: notFoundText }),
+    ]);
+    expect(await storedSources()).toEqual([]);
+  });
+});
+
+const failures: [AiErrorCode, string, string, boolean][] = [
+  [
+    "RATE_LIMITED",
+    "ANSWER_FAILED",
+    "We couldn't answer right now. Try again.",
+    true,
+  ],
+  [
+    "UNAVAILABLE",
+    "ANSWER_FAILED",
+    "We couldn't answer right now. Try again.",
+    true,
+  ],
+  ["TIMEOUT", "ANSWER_TIMEOUT", "The answer took too long. Try again.", true],
+  [
+    "QUOTA_EXHAUSTED",
+    "SERVICE_UNAVAILABLE",
+    "The assistant is not available right now.",
+    false,
+  ],
+  [
+    "INVALID_REQUEST",
+    "SERVICE_UNAVAILABLE",
+    "The assistant is not available right now.",
+    false,
+  ],
+];
+
+async function expectErrorReply(replyId: string) {
+  expect(await storedReplies()).toEqual([
+    expect.objectContaining({ id: replyId, outcome: "error", content: "" }),
+  ]);
+  expect(await storedSources()).toEqual([]);
+  expect(saveReply).toHaveBeenCalledTimes(1);
+}
+
+describe("error", () => {
+  it.each(failures)(
+    "saves error and sends one event when the model fails with %s",
+    async (providerCode, code, message, retryable) => {
+      await addDocument([closeText]);
+      useProvider({
+        deltas: ["secret five ", "days [1]."],
+        streamError: { code: providerCode, afterDeltas: 1 },
+      });
+
+      const { opened, events } = await answer();
+
+      expect(events).toStrictEqual([
+        { type: "delta", text: "secret five " },
+        { type: "error", code, message, retryable },
+      ]);
+      await expectErrorReply(opened.replyId);
+    },
+  );
+
+  it.each(failures)(
+    "saves error and sends one event when the search fails with %s",
+    async (providerCode, code, message, retryable) => {
+      await addDocument([closeText]);
+      useProvider({ embedError: providerCode });
+
+      const { opened, events } = await answer();
+
+      expect(events).toStrictEqual([
+        { type: "error", code, message, retryable },
+      ]);
+      expect(modelCalls).toEqual([]);
+      await expectErrorReply(opened.replyId);
+    },
+  );
+
+  it("is INTERNAL_ERROR when the search fails in the database", async () => {
+    await breakSearch(async () => {
+      const { opened, events } = await answer();
+
+      expect(events).toStrictEqual([internalError]);
+      await expectErrorReply(opened.replyId);
+    });
+  });
+
+  it("is INTERNAL_ERROR when the provider throws", async () => {
+    await addDocument([closeText]);
+    useProvider(undefined, {
+      async *streamAnswer() {
+        yield { type: "delta", text: "secret five " };
+        throw new Error("secret provider text");
+      },
+    });
+
+    const { opened, events } = await answer();
+
+    expect(events).toStrictEqual([
+      { type: "delta", text: "secret five " },
+      internalError,
+    ]);
+    await expectErrorReply(opened.replyId);
+  });
+
+  it("is INTERNAL_ERROR when the stream has no final event", async () => {
+    await addDocument([closeText]);
+    useProvider(undefined, {
+      async *streamAnswer() {
+        yield { type: "delta", text: "secret five [1]" };
+      },
+    });
+
+    const { opened, events } = await answer();
+
+    expect(events.at(-1)).toStrictEqual(internalError);
+    await expectErrorReply(opened.replyId);
+  });
+});
+
+describe("a save that fails", () => {
+  it.each([
+    ["answered", {}],
+    ["error", { streamError: { code: "TIMEOUT" as const } }],
+  ])(
+    "sends INTERNAL_ERROR and no done, after one attempt (%s)",
+    async (_, options) => {
+      await addDocument([closeText]);
+      useProvider(options);
+
+      await refuseReplies(async () => {
+        const { events } = await answer();
+
+        expect(events.filter((event) => event.type !== "delta")).toStrictEqual([
+          internalError,
+        ]);
+      });
+
+      expect(saveReply).toHaveBeenCalledTimes(1);
+      // The question stays without a reply.
+      expect(await storedMessages()).toEqual([
+        expect.objectContaining({ role: "user" }),
+      ]);
+    },
+  );
+
+  it("does not reject when the database fails at every step", async () => {
+    const opened = await open();
+    const events: ChatEvent[] = [];
+
+    await breakSearch(() =>
+      refuseReplies(async () => {
+        await expect(
+          writeAnswer(opened, (event) => events.push(event)),
+        ).resolves.toBeUndefined();
+      }),
+    );
+
+    expect(events).toStrictEqual([internalError]);
+  });
+});
+
+describe("a send that throws", () => {
+  it("does not stop the answer or its save", async () => {
+    await addDocument([closeText]);
+    const opened = await open();
+    const send = vi.fn(() => {
+      throw new Error("secret: the stream is closed");
+    });
+    const output = captureOutput();
+
+    await expect(writeAnswer(opened, send)).resolves.toBeUndefined();
+
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "done" }),
+    );
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ id: opened.replyId, outcome: "answered" }),
+    ]);
+    expect(saveReply).toHaveBeenCalledTimes(1);
+    expect(output.text()).not.toContain("secret");
+  });
+
+  it("does not reject after a failed save either", async () => {
+    const opened = await open();
+
+    await refuseReplies(async () => {
+      await expect(
+        writeAnswer(opened, () => {
+          throw new Error("closed");
+        }),
+      ).resolves.toBeUndefined();
+    });
+  });
+});
+
+describe("logs", () => {
+  const tokens = expect.any(Number);
+
+  async function logged(run: () => Promise<unknown>) {
+    const output = captureOutput();
+    await run();
+    const lines = output.lines();
+    expect(output.text()).not.toContain("secret");
+    vi.restoreAllMocks();
+    return lines;
+  }
+
+  it("hold the outcome, durations, chunk count and token counts", async () => {
+    await addDocument([closeText, otherText]);
+    useProvider({ deltas: ["secret five days [1]."] });
+
+    const lines = await logged(() => answer());
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        msg: "Answer saved",
+        outcome: "answered",
+        chunkCount: 2,
+        embeddingTokens: tokens,
+        inputTokens: tokens,
+        outputTokens: tokens,
+        searchMs: expect.any(Number),
+        modelMs: expect.any(Number),
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it("hold the provider code of a failure, and no text", async () => {
+    await addDocument([closeText]);
+    useProvider({
+      deltas: ["secret five "],
+      streamError: { code: "UNAVAILABLE", afterDeltas: 1 },
+    });
+
+    const lines = await logged(() => answer());
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        msg: "Answer saved",
+        outcome: "error",
+        errorCode: "UNAVAILABLE",
+        chunkCount: 1,
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it("hold no text when the save fails", async () => {
+    await addDocument([closeText]);
+    useProvider({ deltas: ["secret five days [1]."] });
+
+    await refuseReplies(async () => {
+      const lines = await logged(() => answer());
+
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          msg: "The reply could not be saved",
+          outcome: "answered",
+          chunkCount: 1,
+          durationMs: expect.any(Number),
+          // Check violation: the error itself is logged, as name and code.
+          err: expect.objectContaining({
+            cause: expect.objectContaining({ code: "23514" }),
+          }),
+        }),
+      );
+    });
+  });
+});
+
+it("uses nothing of HTTP or Next.js", () => {
+  const code = readFileSync(
+    new URL("./answer-question.ts", import.meta.url),
+    "utf8",
+  );
+
+  expect(code).not.toMatch(/\bRequest\b|\bResponse\b|["']next[/"']/);
+});
