@@ -174,15 +174,18 @@ export async function importDocument(
 /**
  * Imports a PDF as a new document, also when the same file was imported before.
  * An unexpected failure is thrown, with the document marked as failed.
+ * The import stops after 200 seconds, or earlier at the signal of the caller.
  */
 export async function ingestDocument(
   input: IngestInput,
+  signal?: AbortSignal,
 ): Promise<Result<DocumentSummary, IngestErrorCode>> {
   // An invalid AI configuration throws here, before a row is created.
   const provider = getAiProvider();
+  const deadline = AbortSignal.timeout(deadlineMs);
 
   return importDocument(input, {
     provider,
-    signal: AbortSignal.timeout(deadlineMs),
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   });
 }

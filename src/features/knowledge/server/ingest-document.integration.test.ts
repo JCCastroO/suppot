@@ -180,6 +180,42 @@ describe("ingestDocument", () => {
     await expectFailedRow("PROCESSING_TIMEOUT");
   });
 
+  it("stops at a signal of the caller that fires before the 200 seconds", async () => {
+    const result = await ingestDocument(
+      { name: "manual.pdf", bytes: pdf() },
+      AbortSignal.abort(new DOMException("Too late", "TimeoutError")),
+    );
+
+    expect(result).toEqual(failure("PROCESSING_TIMEOUT"));
+    await expectFailedRow("PROCESSING_TIMEOUT");
+  });
+
+  it("stops at its 200 seconds while the signal of the caller is open", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(
+        AbortSignal.abort(new DOMException("Too late", "TimeoutError")),
+      );
+
+    const result = await ingestDocument(
+      { name: "manual.pdf", bytes: pdf() },
+      new AbortController().signal,
+    );
+
+    expect(timeout).toHaveBeenCalledWith(200_000);
+    expect(result).toEqual(failure("PROCESSING_TIMEOUT"));
+    await expectFailedRow("PROCESSING_TIMEOUT");
+  });
+
+  it("imports while neither signal has fired", async () => {
+    const result = await ingestDocument(
+      { name: "manual.pdf", bytes: pdf() },
+      new AbortController().signal,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
   it("creates two documents for the same file imported twice", async () => {
     const input = { name: "manual.pdf", bytes: pdf() };
 
