@@ -27,13 +27,16 @@ afterEach(() => {
   assign.mockReset();
 });
 
+// Noon by the local clock, so that the shown day is the same in every time zone.
+const createdAt = new Date(2026, 2, 14, 12).toISOString();
+
 const listed = (fields: Record<string, unknown> = {}) => ({
   id: "1",
   name: "manual.pdf",
   status: "ready",
   pageCount: 3,
   errorCode: null,
-  createdAt: "2026-03-14T12:00:00.000Z",
+  createdAt,
   ...fields,
 });
 
@@ -77,6 +80,8 @@ describe("DocumentList", () => {
     expect(screen.getByText("No documents yet.")).toBeDefined();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+    await pass(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("shows the name, status, page count and upload date of each", async () => {
@@ -92,9 +97,7 @@ describe("DocumentList", () => {
     expect(first.textContent).toContain("Ready");
     expect(first.textContent).toContain("3 pages");
     expect(first.textContent).toContain("Uploaded Mar 14, 2026");
-    expect(first.querySelector("time")?.dateTime).toBe(
-      "2026-03-14T12:00:00.000Z",
-    );
+    expect(first.querySelector("time")?.dateTime).toBe(createdAt);
     expect(second.textContent).toContain("note.pdf");
     expect(second.textContent).toContain("1 page");
     expect(second.textContent).not.toContain("1 pages");
@@ -202,6 +205,18 @@ describe("DocumentList", () => {
   });
 
   it.each(["ready", "failed"])(
+    "polls while one document is processing and another is %s",
+    async (status) => {
+      answerWith(processing(), listed({ id: "2", status }));
+      await show();
+
+      await pass(3000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(["ready", "failed"])(
     "does not poll when a document is only %s",
     async (status) => {
       answerWith(listed({ status }));
@@ -292,7 +307,27 @@ describe("DocumentList", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("aborts a running request when it is hidden, and ignores it", async () => {
+  it("removes the message when it is shown again and the list arrives", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <DocumentList />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    await pass();
+    expect(screen.getByRole("alert").textContent).toBe(connectionError);
+    answerWith(listed());
+
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    await pass();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(item().textContent).toContain("manual.pdf");
+  });
+
+  it("aborts a running request when it is removed, and ignores it", async () => {
     let answer: (response: Response) => void = () => {};
     fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const { unmount } = await show();
