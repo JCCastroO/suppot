@@ -298,8 +298,12 @@ describe("saveReadyDocument", () => {
 
     const result = await saveReadyDocument(id, { pageCount: 3, chunks: saved });
 
-    expect(result).toEqual({ ok: true });
-    expect(await row(id)).toMatchObject({ status: "ready", pageCount: 3 });
+    const { name, status, pageCount, errorCode, createdAt } = await row(id);
+    expect(result).toStrictEqual({
+      ok: true,
+      value: { id, name, status, pageCount, errorCode, createdAt },
+    });
+    expect({ status, pageCount }).toEqual({ status: "ready", pageCount: 3 });
     expect(await storedChunks()).toEqual(
       saved.map((chunk) => expect.objectContaining({ ...chunk, documentId: id })),
     );
@@ -508,9 +512,10 @@ describe("deleteDocument", () => {
 });
 
 describe("the public API", () => {
-  it("exports listing and deletion only", () => {
+  it("exports import, listing and deletion only", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "deleteDocument",
+      "ingestDocument",
       "listDocuments",
     ]);
   });
