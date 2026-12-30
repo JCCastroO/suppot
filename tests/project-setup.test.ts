@@ -42,6 +42,18 @@ describe("project setup", () => {
     expect(major(dependencies.typescript)).toBe("5");
   });
 
+  it("has the Argon2 library at an exact version, with its Linux builds", () => {
+    expect(packageJson.dependencies["@node-rs/argon2"]).toBe("2.2.2");
+    // `npm ci` installs only what the lock file lists.
+    const { packages } = JSON.parse(read("package-lock.json"));
+    for (const build of ["linux-x64-gnu", "linux-x64-musl"]) {
+      expect(packages).toHaveProperty(
+        [`node_modules/@node-rs/argon2-${build}`, "version"],
+        "2.2.2",
+      );
+    }
+  });
+
   it("keeps the App Router, strict mode, Tailwind and the @/* alias", () => {
     expect(existsSync(new URL("src/app/layout.tsx", root))).toBe(true);
     expect(tsconfig.compilerOptions.strict).toBe(true);
