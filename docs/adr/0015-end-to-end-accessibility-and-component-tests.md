@@ -23,7 +23,7 @@ All are pinned at install to an exact version, as in ADR 0009. The versions, and
 
 **Server under test.** Playwright runs `next build` and `next start` on a port of its own and never reuses a running server. The host is `localhost`, because browsers accept a `Secure` cookie there without HTTPS.
 
-**Environment.** `next build` and `next start` read `.env.local`, but a variable that is already set wins, even when it is empty, and the app treats an empty value as unset (ADR 0007). So the harness sets every variable named in `.env.example` to an empty value, and then its own values. `AI_PROVIDER` is `fake`. `DATABASE_URL` points to a closed port until a test needs a database, so the tests need no Docker.
+**Environment.** `next build` and `next start` read `.env.local`, but a variable that is already set wins, even when it is empty, and the app treats an empty value as unset (ADR 0007). So the harness sets every variable named in `.env.example` to an empty value, and then its own values. `AI_PROVIDER` is `fake`. `DATABASE_URL` points to a closed port until a test needs a database, so the tests need no Docker. Replaced by [ADR 0019](0019-database-for-end-to-end-tests.md): each run now starts its own database, so `npm run test:e2e` needs Docker.
 
 **Component tests** opt in to the DOM with the comment `// @vitest-environment jsdom` in their file. All other tests keep the Node environment.
 
@@ -46,4 +46,4 @@ All are pinned at install to an exact version, as in ADR 0009. The versions, and
 - axe finds only part of the accessibility problems. Keyboard use is tested separately.
 - With Cache Components, pages already visited stay hidden in the DOM. Tests use `getByRole` or filter by visibility.
 - `next start` does not serve the standalone output. Spec 13 must change the harness to start `server.js`.
-- Spec 07 must add a database to the harness.
+- Spec 07 must add a database to the harness. Done in [ADR 0019](0019-database-for-end-to-end-tests.md).

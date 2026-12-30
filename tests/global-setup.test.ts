@@ -36,10 +36,12 @@ beforeEach(() => {
 });
 
 describe("integration global setup", () => {
-  it("fails the run when the container cannot start", async () => {
+  it("fails the run when the container cannot start, naming Docker", async () => {
     container.start.mockRejectedValue(new Error("no container runtime"));
 
-    await expect(setup(project)).rejects.toThrow("no container runtime");
+    await expect(setup(project)).rejects.toThrow(
+      /need Docker.*Cause: no container runtime/,
+    );
   });
 
   it("stops the container when a migration fails", async () => {

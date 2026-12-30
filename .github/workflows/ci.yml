@@ -73,7 +73,8 @@ jobs:
       - run: npm run build
 
   e2e:
-    # Builds the app, starts it and tests it in Chromium (ADR 0015).
+    # Builds the app, starts it and tests it in Chromium (ADR 0015). The tests
+    # start a database container, so they need Docker (ADR 0019).
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

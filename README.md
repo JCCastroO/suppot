@@ -208,10 +208,15 @@ On Linux, add `--with-deps` to also install its system packages.
 
 `npm run test:e2e` builds the app, starts it on `http://localhost:3100` and runs
 the tests of `tests/e2e/` (`*.e2e.ts`) in Chromium. It fails when something else
-already uses the port. It needs no Docker, key or `.env.local`: the variables of
-`.env.example` are emptied, the AI provider is the fake, and the database URL
-points to a closed port. The admin password hash and the session secret are
-fake values; the tests sign in with the password of that fake hash.
+already uses the port. **It needs Docker**: each run starts its own PostgreSQL
+with pgvector, applies the migrations and removes it afterwards
+([ADR 0019](docs/adr/0019-database-for-end-to-end-tests.md)). It never uses the
+development database, or the `DATABASE_URL` of the shell or of `.env.local`.
+
+It needs no key or `.env.local`: the variables of `.env.example` are emptied,
+except `DATABASE_URL`, which points to that container, and the AI provider is the
+fake. The admin password hash and the session secret are fake values; the tests
+sign in with the password of that fake hash.
 
 ## Branch protection
 

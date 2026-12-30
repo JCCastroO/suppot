@@ -1,0 +1,66 @@
+import { Client } from "pg";
+
+// The data of the end-to-end tests, written with SQL: they import nothing from
+// src/ (ADR 0015). The tests share one database, so a test that needs data calls
+// `resetDatabase` first (ADR 0019).
+
+export type NewDocument = {
+  name: string;
+  status: "processing" | "ready" | "failed";
+  pageCount?: number;
+  errorCode?: string;
+};
+
+/** Deletes the rows of every table. The migration history is not in "public". */
+export async function resetDatabase(): Promise<void> {
+  await withClient((client) =>
+    client.query(`
+      DO $$
+      BEGIN
+        EXECUTE (
+          SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
+          FROM pg_tables
+          WHERE schemaname = 'public'
+        );
+      END $$
+    `),
+  );
+}
+
+/** Inserts one document, without chunks, and returns its id. */
+export async function insertDocument({
+  name,
+  status,
+  pageCount,
+  errorCode,
+}: NewDocument): Promise<string> {
+  const { rows } = await withClient((client) =>
+    client.query<{ id: string }>(
+      `INSERT INTO documents (name, status, page_count, error_code)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [name, status, pageCount ?? null, errorCode ?? null],
+    ),
+  );
+
+  return rows[0].id;
+}
+
+async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
+  // Never DATABASE_URL, which may be the database of a developer.
+  const connectionString = process.env.E2E_DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      "E2E_DATABASE_URL is not set. Only the global setup of `npm run test:e2e` sets it.",
+    );
+  }
+
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    return await run(client);
+  } finally {
+    await client.end();
+  }
+}
