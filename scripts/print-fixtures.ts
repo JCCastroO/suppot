@@ -1,9 +1,10 @@
 // Prints the demo documents of fixtures/source to fixtures/ with headless
-// Chrome or Edge. See fixtures/README.md.
+// Chrome or Edge. See fixtures/README.md. Given an HTML file, it prints only
+// that file, to the PDF beside it.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const documents = [
@@ -28,12 +29,23 @@ if (!browser) {
 }
 
 const fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url));
+const [only] = process.argv.slice(2);
+if (only && !(only.endsWith(".html") && existsSync(only))) {
+  console.error("Usage: npm run fixtures:print [-- <file.html>]");
+  process.exit(1);
+}
+const sources = only
+  ? [{ html: resolve(only), pdf: resolve(only.replace(/\.html$/, ".pdf")) }]
+  : documents.map((name) => ({
+      html: join(fixtures, "source", `${name}.html`),
+      pdf: join(fixtures, `${name}.pdf`),
+    }));
+
 // A profile of its own, so a browser that is already open does not take over.
 const profile = mkdtempSync(join(tmpdir(), "suppot-print-"));
 
 try {
-  for (const name of documents) {
-    const pdf = join(fixtures, `${name}.pdf`);
+  for (const { html, pdf } of sources) {
     rmSync(pdf, { force: true });
     execFileSync(
       browser,
@@ -43,11 +55,11 @@ try {
         `--user-data-dir=${profile}`,
         "--no-pdf-header-footer",
         `--print-to-pdf=${pdf}`,
-        pathToFileURL(join(fixtures, "source", `${name}.html`)).href,
+        pathToFileURL(html).href,
       ],
       { stdio: "ignore", timeout: 60_000 },
     );
-    console.log(`${name}.pdf: ${statSync(pdf).size} bytes`);
+    console.log(`${basename(pdf)}: ${statSync(pdf).size} bytes`);
   }
 } finally {
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
