@@ -137,6 +137,8 @@ describe("the upload form", () => {
     await upload();
     expect(button().disabled).toBe(true);
     fireEvent.submit(button().closest("form")!);
+    await pass();
+    expect(posts()).toHaveLength(1);
     expect(button().disabled).toBe(true);
 
     await answer(uploaded());
@@ -164,6 +166,28 @@ describe("the upload form", () => {
     expect(button().disabled).toBe(false);
   });
 
+  it.each([
+    ["no file", undefined, documentMessages.INVALID_INPUT],
+    [
+      "a file above 10 MB",
+      pdf(maxPdfBytes + 1),
+      documentMessages.DOCUMENT_TOO_LARGE,
+    ],
+  ])(
+    "replaces the alert when %s is refused again, so it is announced",
+    async (_, file, message) => {
+      await show();
+      if (file) choose(file);
+      fireEvent.click(button());
+      const first = screen.getByRole("alert");
+
+      fireEvent.click(button());
+
+      expect(first.isConnected).toBe(false);
+      expect(alertText()).toBe(message);
+    },
+  );
+
   it("sends a file of exactly 10 MB", async () => {
     await show();
 
@@ -189,6 +213,23 @@ describe("the upload form", () => {
     expect(status().textContent).toBe("new.pdf is ready.");
     expect(screen.getByRole("listitem").textContent).toContain("Ready");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not clear a file chosen while the upload runs", async () => {
+    await show();
+    await upload();
+    choose(new File(["%PDF-"], "next.pdf", { type: "application/pdf" }));
+    const cleared = vi.fn();
+    Object.defineProperty(field(), "value", {
+      configurable: true,
+      get: () => "C:\\fakepath\\next.pdf",
+      set: cleared,
+    });
+
+    await answer(uploaded());
+
+    expect(cleared).not.toHaveBeenCalled();
+    expect(status().textContent).toBe("new.pdf is ready.");
   });
 
   it("keeps the chosen file after a failure", async () => {
@@ -435,6 +476,33 @@ describe("the list during an upload", () => {
     expect(status().textContent).toBe("");
   });
 
+  // The list is not polled while nothing is processing, so it can be old.
+  it("does not count a document that started after the list was loaded", async () => {
+    await show();
+    documents = [processing("1", "other.pdf")];
+
+    await upload();
+
+    expect(screen.getByRole("listitem").textContent).toContain("other.pdf");
+    expect(status().textContent).toBe("Uploading…");
+    documents = [processing(), processing("1", "other.pdf")];
+    await pass(3000);
+    expect(status().textContent).toBe("");
+  });
+
+  it("ends Uploading with the request when the first poll has the new document", async () => {
+    await show();
+    documents = [processing()];
+    await upload();
+    await pass(3000);
+    expect(status().textContent).toBe("Uploading…");
+
+    documents = [listed({ id: "2", name: "new.pdf" })];
+    await answer(uploaded());
+
+    expect(status().textContent).toBe("new.pdf is ready.");
+  });
+
   it("shows Uploading again on a second upload", async () => {
     await show();
     await upload();
@@ -481,6 +549,42 @@ describe("an upload after the session ended", () => {
 
     expect(assign).not.toHaveBeenCalled();
     expect(signIn()).toBeDefined();
+  });
+
+  it.each([
+    ["no file", undefined, documentMessages.INVALID_INPUT],
+    [
+      "a file above 10 MB",
+      pdf(maxPdfBytes + 1),
+      documentMessages.DOCUMENT_TOO_LARGE,
+    ],
+  ])(
+    "keeps the link to sign in when %s is refused",
+    async (_, file, message) => {
+      await show();
+      await upload();
+      await answer(failure("UNAUTHORIZED", 401));
+      // The field as the admin left it.
+      fireEvent.change(field(), { target: { files: file ? [file] : [] } });
+
+      fireEvent.click(button());
+
+      expect(signIn()).toBeDefined();
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual(["Your session ended. Sign in again.", message]);
+      expect(posts()).toHaveLength(1);
+    },
+  );
+
+  it("removes the link to sign in when a file is sent", async () => {
+    await show();
+    await upload();
+    await answer(failure("UNAUTHORIZED", 401));
+
+    await upload();
+
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("requests the list again on the next upload", async () => {

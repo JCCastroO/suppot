@@ -12,20 +12,24 @@ type Props = {
   onEnd: (end: { signedOut: boolean }) => void;
 };
 
+function SessionEnded() {
+  return (
+    <p role="alert">
+      {/* A full load, which also drops the pages kept in memory. */}
+      Your session ended.{" "}
+      <a href="/admin/login" className="underline">
+        Sign in again.
+      </a>
+    </p>
+  );
+}
+
 function UploadError({ outcome }: { outcome: UploadOutcome }) {
   switch (outcome.type) {
     case "uploaded":
-      return null;
+    // Shown apart, because it stays until a file is sent again.
     case "signed-out":
-      return (
-        <p role="alert">
-          {/* A full load, which also drops the pages kept in memory. */}
-          Your session ended.{" "}
-          <a href="/admin/login" className="underline">
-            Sign in again.
-          </a>
-        </p>
-      );
+      return null;
     case "refused":
       return <p role="alert">{outcome.message}</p>;
     case "no-connection":
@@ -39,6 +43,9 @@ export function UploadForm({ listed, onStart, onEnd }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [running, setRunning] = useState(false);
   const [outcome, setOutcome] = useState<UploadOutcome>();
+  const [submits, setSubmits] = useState(0);
+  // Kept when a file is refused without a request: the list stays unpolled.
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   function refuse(code: "INVALID_INPUT" | "DOCUMENT_TOO_LARGE") {
     setOutcome({ type: "refused", message: documentMessages[code] });
@@ -46,20 +53,28 @@ export function UploadForm({ listed, onStart, onEnd }: Props) {
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    // Removed first, so that a screen reader announces the same message again.
+    if (running) return;
     setOutcome(undefined);
+    // A new alert for each submit, so that a screen reader also announces a
+    // message that is the same as the last one.
+    setSubmits((previous) => previous + 1);
 
     const file = field.current?.files?.[0];
     if (!file) return refuse("INVALID_INPUT");
     // Not sent: the server would refuse it after the whole transfer.
     if (file.size > maxPdfBytes) return refuse("DOCUMENT_TOO_LARGE");
 
+    setSessionEnded(false);
     setRunning(true);
     onStart();
     const result = await sendUpload(file);
     setRunning(false);
     setOutcome(result);
-    if (result.type === "uploaded" && field.current) field.current.value = "";
+    setSessionEnded(result.type === "signed-out");
+    // Not a file that was chosen while this one was sent.
+    if (result.type === "uploaded" && field.current?.files?.[0] === file) {
+      field.current.value = "";
+    }
     onEnd({ signedOut: result.type === "signed-out" });
   }
 
@@ -90,7 +105,8 @@ export function UploadForm({ listed, onStart, onEnd }: Props) {
         {running && !listed && "Uploading…"}
         {outcome?.type === "uploaded" && `${outcome.name} is ready.`}
       </p>
-      {outcome && <UploadError outcome={outcome} />}
+      {sessionEnded && <SessionEnded />}
+      {outcome && <UploadError key={submits} outcome={outcome} />}
     </form>
   );
 }

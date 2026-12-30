@@ -33,7 +33,8 @@ export function useDocumentList() {
   const [session, setSession] = useState<Session>("idle");
   // Whether the list has shown the document of the running upload.
   const [uploadListed, setUploadListed] = useState(false);
-  // The documents from before the running upload: none of them is its own.
+  // The documents of the first answer during the running upload: none of them is
+  // taken for its own.
   const knownIds = useRef<Set<string>>(undefined);
 
   // The cleanup also runs when Next.js hides a page that was left. A change of
@@ -102,8 +103,11 @@ export function useDocumentList() {
 
   /** Polls the list until `uploadEnded`. */
   function uploadStarted() {
-    // Unknown before the first answer, which then stands in for it.
-    knownIds.current = documents && idsOf(documents);
+    // Not the shown list: nothing polls it while idle, so a document that started
+    // elsewhere since would be taken for this one. If the first answer already
+    // holds this one, it is not recognised, and the end of the request ends
+    // "Uploading".
+    knownIds.current = undefined;
     setUploadListed(false);
     setSession("uploading");
   }
