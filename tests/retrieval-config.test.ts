@@ -11,17 +11,19 @@ const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const parse = (env: Record<string, string>) => parseEnv(retrievalSchema, env);
+const defaults = { RETRIEVAL_TOP_K: 5, RETRIEVAL_MIN_SIMILARITY: 0.3 };
 
 describe("the retrieval configuration", () => {
   it.each<Record<string, string>>([{}, { RETRIEVAL_TOP_K: "" }])(
     "returns 5 chunks by default: %o",
     (env) => {
-      expect(parse(env)).toEqual({ RETRIEVAL_TOP_K: 5 });
+      expect(parse(env)).toEqual({ ...defaults, RETRIEVAL_TOP_K: 5 });
     },
   );
 
   it.each(["1", "7", "20"])("accepts %s", (value) => {
     expect(parse({ RETRIEVAL_TOP_K: value })).toEqual({
+      ...defaults,
       RETRIEVAL_TOP_K: Number(value),
     });
   });
@@ -31,6 +33,30 @@ describe("the retrieval configuration", () => {
       "Invalid environment: RETRIEVAL_TOP_K is invalid",
     );
   });
+
+  it.each<Record<string, string>>([{}, { RETRIEVAL_MIN_SIMILARITY: "" }])(
+    "requires a similarity of 0.3 by default: %o",
+    (env) => {
+      expect(parse(env)).toEqual(defaults);
+    },
+  );
+
+  it.each(["0", "0.55", "1"])("accepts a similarity of %s", (value) => {
+    expect(parse({ RETRIEVAL_MIN_SIMILARITY: value })).toEqual({
+      ...defaults,
+      RETRIEVAL_MIN_SIMILARITY: Number(value),
+    });
+  });
+
+  // Number() reads blank text as 0, which would let every chunk pass.
+  it.each(["-0.1", "1.01", "30", "0,3", "high", "NaN", " ", "\t", "\n"])(
+    "rejects a similarity of %j",
+    (value) => {
+      expect(() => parse({ RETRIEVAL_MIN_SIMILARITY: value })).toThrow(
+        "Invalid environment: RETRIEVAL_MIN_SIMILARITY is invalid",
+      );
+    },
+  );
 });
 
 describe("at server start", () => {
@@ -61,8 +87,20 @@ describe("at server start", () => {
     });
   });
 
-  it("starts without the variable", async () => {
+  it("stops on a blank similarity and names the variable", async () => {
     vi.stubEnv("RETRIEVAL_TOP_K", "");
+    vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", " ");
+
+    await expect(start()).rejects.toMatchObject({
+      name: "ConfigError",
+      message: "Invalid environment: RETRIEVAL_MIN_SIMILARITY is invalid",
+      variables: ["RETRIEVAL_MIN_SIMILARITY"],
+    });
+  });
+
+  it("starts without the variables", async () => {
+    vi.stubEnv("RETRIEVAL_TOP_K", "");
+    vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
 
     await expect(start()).resolves.toBeUndefined();
   });
@@ -71,6 +109,18 @@ describe("at server start", () => {
 describe("the documentation", () => {
   it("lists the variable in .env.example, with no value", () => {
     expect(parseEnvFile(read(".env.example")).RETRIEVAL_TOP_K).toBe("");
+  });
+
+  it("lists the similarity in .env.example, with no value", () => {
+    const example = parseEnvFile(read(".env.example"));
+
+    expect(example.RETRIEVAL_MIN_SIMILARITY).toBe("");
+  });
+
+  it("shows the default similarity in the variable table", () => {
+    expect(read("docs/specs/00-overview.md")).toContain(
+      "| `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Default 0.3 (placeholder until spec 11) |",
+    );
   });
 
   it("says stage 05 in the variable table", () => {

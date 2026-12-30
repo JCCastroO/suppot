@@ -72,7 +72,7 @@ Keep TypeScript on 5.x: `eslint-config-next` 16.5.3 does not accept TypeScript 7
 | `OPENAI_EMBEDDING_MODEL` | no | 04 | Default `text-embedding-3-small`. Must be in the price table |
 | `ADMIN_PASSWORD_HASH` | yes | 06 | Argon2id hash |
 | `SESSION_SECRET` | yes | 06 | At least 32 random characters |
-| `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Tuned in stage 11 |
+| `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Default 0.3 (placeholder until spec 11) |
 | `RETRIEVAL_TOP_K` | no | 05 | Default 5 |
 | `VISITOR_DAILY_LIMIT` | no | 09 | Default 20 |
 | `IP_DAILY_LIMIT` | no | 09 | Default 60 |
