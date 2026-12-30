@@ -72,8 +72,9 @@ does not need `DATABASE_URL_DIRECT`.
 - `openai`, the default when the variable is unset: needs `OPENAI_API_KEY`.
 
 To switch to OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in
-`.env.local`, and restart the server. Then import the documents again: vectors
-of the two providers are not comparable. The same applies when switching back.
+`.env.local`, and restart the server. Then import the documents again into an
+empty database: vectors of the two providers are not comparable. The same applies
+when switching back.
 
 | Variable | Default | Accepts |
 |---|---|---|
@@ -105,6 +106,33 @@ and prints the vector lengths, the text and the usage of both calls.
 `npm run ai:check -- --cancel` aborts the answer after its first text. It stops
 with a message when the provider is the fake. It is not part of the tests or of
 CI.
+
+## Documents from the command line
+
+Both commands need the database of the section above, with its migrations, and
+use the AI provider of `.env.local`. Variables that are already set win over the
+file.
+
+```bash
+npm run ingest -- ./fixtures/refund-policy.pdf
+npm run search -- "Can I get my money back after two weeks?"
+```
+
+- `ingest` imports one PDF, named after its file, and prints its id, name, status
+  and page count. Importing the same file again adds a second document.
+- `search` takes one question, in quotes, and prints the document name, page and
+  similarity of each result, never its text.
+- Both exit with a non-zero code on a failure, and print the reason or the error
+  code. Log lines, in JSON, come before the result.
+
+The demo documents are the four PDFs of `fixtures/`. With `AI_PROVIDER=fake` all
+of them import without a key, but the search matches shared words only. Search by
+meaning needs `AI_PROVIDER=openai` and a key.
+
+**After changing `AI_PROVIDER`, import the documents again into an empty
+database**, because vectors of the two providers are not comparable. For the local
+database, `docker compose down -v` deletes all its data; then run
+`npm run db:up`, `npm run db:migrate` and the imports.
 
 ## Tests
 
