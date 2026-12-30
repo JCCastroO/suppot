@@ -6,3 +6,4 @@ export {
   type OpenedAnswer,
   type StreamErrorCode,
 } from "./server/answer-question";
+export { postMessage } from "./server/post-message";
