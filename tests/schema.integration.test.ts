@@ -159,6 +159,7 @@ describe("the catalog", () => {
       content: required("text"),
       outcome: nullable("message_outcome"),
       created_at: timestamp,
+      reply_to_id: nullable("uuid"),
     },
     usage_daily: {
       date: required("date"),
@@ -230,6 +231,7 @@ describe("the catalog", () => {
       ["messages_conversation_id_index", "btree (conversation_id)", false],
       ["messages_outcome_created_at_index", "btree (outcome, created_at)", false],
       ["messages_pkey", "btree (id)", true],
+      ["messages_reply_to_id_unique", "btree (reply_to_id)", true],
       ["usage_daily_date_subject_pk", "btree (date, subject)", true],
     ]);
   });
@@ -295,6 +297,38 @@ describe("constraints", () => {
         "23505",
         "message_sources_message_id_citation_number_unique",
       ),
+    );
+  });
+
+  it("allows one reply per question, and many messages without one", async () => {
+    const { id: conversationId } = await addConversation();
+    const question = await addMessage(conversationId);
+    await addMessage(conversationId);
+    const reply = {
+      conversationId,
+      role: "assistant" as const,
+      content: "answer",
+      replyToId: question.id,
+    };
+    await db.insert(messages).values(reply);
+
+    await expect(db.insert(messages).values(reply)).rejects.toMatchObject(
+      rejectedWith("23505", "messages_reply_to_id_unique"),
+    );
+  });
+
+  it("rejects a reply to a message that does not exist", async () => {
+    const { id: conversationId } = await addConversation();
+
+    await expect(
+      db.insert(messages).values({
+        conversationId,
+        role: "assistant",
+        content: "answer",
+        replyToId: "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d",
+      }),
+    ).rejects.toMatchObject(
+      rejectedWith("23503", "messages_reply_to_id_messages_id_fk"),
     );
   });
 
@@ -453,6 +487,26 @@ describe("deletes", () => {
     await db
       .delete(conversations)
       .where(eq(conversations.id, conversation.id));
+
+    expect(await db.select().from(messages)).toEqual([]);
+    expect(await db.select().from(messageSources)).toEqual([]);
+  });
+
+  it("deletes a question's reply and the reply's sources", async () => {
+    const { id: conversationId } = await addConversation();
+    const question = await addMessage(conversationId);
+    const [reply] = await db
+      .insert(messages)
+      .values({
+        conversationId,
+        role: "assistant",
+        content: "answer",
+        replyToId: question.id,
+      })
+      .returning();
+    await db.insert(messageSources).values(source(reply.id));
+
+    await db.delete(messages).where(eq(messages.id, question.id));
 
     expect(await db.select().from(messages)).toEqual([]);
     expect(await db.select().from(messageSources)).toEqual([]);
