@@ -135,9 +135,13 @@ test("uploads a PDF until it is ready, with the keyboard only", async ({
 
   // Not from the start of the page: after a sign-in, the focus may be anywhere.
   await page.getByRole("button", { name: "Log out" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(field(page)).toBeFocused();
+  // Before the steps that precede Enter. Playwright asks the browser to report
+  // file choosers only when something waits for one, and does not wait for that
+  // to take effect: a key sent right after can open the chooser unreported.
   const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("Tab");
+  // Answered by the page after it has received the request above.
+  await expect(field(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await (await chooser).setFiles(manual());
   await page.keyboard.press("Tab");

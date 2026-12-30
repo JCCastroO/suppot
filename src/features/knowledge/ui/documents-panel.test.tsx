@@ -503,6 +503,19 @@ describe("the list during an upload", () => {
     expect(status().textContent).toBe("new.pdf is ready.");
   });
 
+  it("forgets the list of the last upload on the next one", async () => {
+    await show();
+    await upload();
+    await answer(failure("NOT_A_PDF", 415));
+    // Started elsewhere between the two uploads.
+    documents = [processing("9", "other.pdf")];
+
+    await upload();
+
+    expect(screen.getByRole("listitem").textContent).toContain("other.pdf");
+    expect(status().textContent).toBe("Uploading…");
+  });
+
   it("shows Uploading again on a second upload", async () => {
     await show();
     await upload();
