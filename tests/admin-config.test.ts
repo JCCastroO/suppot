@@ -42,9 +42,13 @@ describe("ADMIN_PASSWORD_HASH", () => {
     expect(parseEnv(adminPasswordSchema, env)).toEqual(env);
   });
 
-  it("accepts other cost parameters", () => {
+  it.each([
+    "m=65536,t=3,p=4",
+    "m=1000,t=1,p=1",
+    "m=99999,t=99,p=99",
+  ])("accepts other cost parameters: %s", (parameters) => {
     const env = {
-      ADMIN_PASSWORD_HASH: hash.replace("m=19456,t=2,p=1", "m=65536,t=3,p=4"),
+      ADMIN_PASSWORD_HASH: hash.replace("m=19456,t=2,p=1", parameters),
     };
 
     expect(parseEnv(adminPasswordSchema, env)).toEqual(env);
@@ -87,10 +91,17 @@ describe("ADMIN_PASSWORD_HASH", () => {
     ["a last character that no hash ends with", `${hash.slice(0, -1)}B`],
     ["a hash part pasted twice", hash + "A".repeat(43)],
     ["a salt that is too long", hash.replace("p=1$", "p=1$A")],
+    [
+      "a last character that no salt ends with",
+      hash.replace(`p=1$${"A".repeat(22)}`, `p=1$${"A".repeat(21)}B`),
+    ],
     ["no memory", hash.replace("m=19456", "m=0")],
-    ["too much memory", hash.replace("m=19456", "m=99999999999")],
+    ["too little memory", hash.replace("m=19456", "m=999")],
+    ["too much memory", hash.replace("m=19456", "m=100000")],
     ["no iterations", hash.replace("t=2", "t=0")],
+    ["too many iterations", hash.replace("t=2", "t=100")],
     ["no parallelism", hash.replace("p=1", "p=0")],
+    ["too much parallelism", hash.replace("p=1", "p=100")],
     ["a plain password", "hunter2-hunter2"],
   ])("rejects %s", (_, value) => {
     rejected("ADMIN_PASSWORD_HASH", value);
