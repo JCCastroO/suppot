@@ -2,12 +2,12 @@
 // runs in the browser, so it imports no server code.
 import { z } from "zod";
 
-import { documentMessages } from "../document-messages";
+import { messageOfCode } from "../document-messages";
 import { documentSchema } from "./use-document-list";
 
 const forbidden = "The upload was refused. Reload the page and try again.";
 
-const errorSchema = z.object({ error: z.object({ code: z.string() }) });
+export const errorSchema = z.object({ error: z.object({ code: z.string() }) });
 
 export type UploadOutcome =
   | { type: "uploaded"; name: string }
@@ -19,12 +19,7 @@ function refusal(code: string): UploadOutcome {
   if (code === "UNAUTHORIZED") return { type: "signed-out" };
   if (code === "FORBIDDEN") return { type: "refused", message: forbidden };
 
-  return {
-    type: "refused",
-    message: Object.hasOwn(documentMessages, code)
-      ? documentMessages[code as keyof typeof documentMessages]
-      : documentMessages.INTERNAL_ERROR,
-  };
+  return { type: "refused", message: messageOfCode(code) };
 }
 
 /**

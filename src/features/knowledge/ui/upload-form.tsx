@@ -4,6 +4,7 @@ import { maxPdfBytes } from "../document-limits";
 import { documentMessages } from "../document-messages";
 import { connectionError } from "./connection-error";
 import { sendUpload, type UploadOutcome } from "./send-upload";
+import { SessionEnded } from "./session-ended";
 
 type Props = {
   /** Whether the list already shows the document of the running upload. */
@@ -11,18 +12,6 @@ type Props = {
   onStart: () => void;
   onEnd: (end: { signedOut: boolean }) => void;
 };
-
-function SessionEnded() {
-  return (
-    <p role="alert">
-      {/* A full load, which also drops the pages kept in memory. */}
-      Your session ended.{" "}
-      <a href="/admin/login" className="underline">
-        Sign in again.
-      </a>
-    </p>
-  );
-}
 
 function UploadError({ outcome }: { outcome: UploadOutcome }) {
   switch (outcome.type) {
