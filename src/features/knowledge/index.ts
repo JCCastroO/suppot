@@ -7,3 +7,8 @@ export {
   ingestDocument,
   type IngestErrorCode,
 } from "./server/ingest-document";
+export {
+  searchChunks,
+  type RetrievedChunk,
+  type SearchOutput,
+} from "./server/search-chunks";

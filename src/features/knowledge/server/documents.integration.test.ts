@@ -512,11 +512,12 @@ describe("deleteDocument", () => {
 });
 
 describe("the public API", () => {
-  it("exports import, listing and deletion only", () => {
+  it("exports import, search, listing and deletion only", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "deleteDocument",
       "ingestDocument",
       "listDocuments",
+      "searchChunks",
     ]);
   });
 });
