@@ -202,6 +202,73 @@ describe("with a session", () => {
   });
 });
 
+describe("Cache-Control", () => {
+  const noStore = (response: Response) =>
+    expect(response.headers.get("cache-control")).toBe("no-store");
+
+  it.each(everyMethod)("is no-store on a handled %s", async (method) => {
+    const response = await call(method, { origin });
+
+    await expectHandled(response);
+    noStore(response);
+  });
+
+  it("is no-store on a 401", async () => {
+    requireAdmin.mockResolvedValue({
+      ok: false,
+      error: { code: "UNAUTHENTICATED", message: "Sign in to continue." },
+    });
+
+    const response = await call("GET");
+
+    expect(response.status).toBe(401);
+    noStore(response);
+  });
+
+  it("is no-store on a 403", async () => {
+    const response = await call("DELETE");
+
+    expect(response.status).toBe(403);
+    noStore(response);
+  });
+
+  it("is no-store on a 500", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    handler.mockRejectedValueOnce(new Error("broken"));
+
+    const response = await call("GET");
+
+    expect(response.status).toBe(500);
+    noStore(response);
+  });
+
+  it("replaces the value of the handler, and keeps the rest", async () => {
+    handler.mockResolvedValueOnce(
+      new Response("made", {
+        status: 201,
+        headers: { "cache-control": "public, max-age=60", etag: '"a"' },
+      }),
+    );
+
+    const response = await call("GET");
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("etag")).toBe('"a"');
+    expect(await response.text()).toBe("made");
+    noStore(response);
+  });
+
+  it("is set on a response with immutable headers", async () => {
+    handler.mockResolvedValueOnce(Response.redirect(`${origin}/elsewhere`));
+
+    const response = await call("GET");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${origin}/elsewhere`);
+    noStore(response);
+  });
+});
+
 describe("behind a proxy with its own Host", () => {
   const proxied = { host: "10.0.0.4:3000", "x-forwarded-host": host };
 
