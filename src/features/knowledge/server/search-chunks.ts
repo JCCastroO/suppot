@@ -79,17 +79,21 @@ async function findWithContinuation(
 export async function findSimilarChunks(
   question: string,
   { provider, topK }: Dependencies,
+  signal?: AbortSignal,
 ): Promise<Result<SearchOutput, AiErrorCode>> {
   const startedAt = performance.now();
 
-  const embedded = await provider.embed([question]);
+  const embedded = await provider.embed([question], signal);
   const embedMs = since(startedAt);
   if (!embedded.ok) {
     const { code, message } = embedded.error;
-    logger.warn(
-      { errorCode: code, durationMs: embedMs },
-      "Chunk search failed",
-    );
+    // The caller's cancellation is not a failure.
+    if (!signal?.aborted) {
+      logger.warn(
+        { errorCode: code, durationMs: embedMs },
+        "Chunk search failed",
+      );
+    }
     return err(code, message);
   }
   const { vectors, usage } = embedded.value;
@@ -112,13 +116,19 @@ export async function findSimilarChunks(
 /**
  * The `RETRIEVAL_TOP_K` chunks of ready documents closest in meaning to the
  * question, the closest first, plus the continuation of the best one. No
- * similarity threshold applies. A database failure is thrown.
+ * similarity threshold applies. A database failure is thrown. The signal cancels
+ * the embedding call, not the database query (see `AiProvider` for its code).
  */
 export async function searchChunks(
   question: string,
+  signal?: AbortSignal,
 ): Promise<Result<SearchOutput, AiErrorCode>> {
-  return findSimilarChunks(question, {
-    provider: getAiProvider(),
-    topK: getRetrievalConfig().RETRIEVAL_TOP_K,
-  });
+  return findSimilarChunks(
+    question,
+    {
+      provider: getAiProvider(),
+      topK: getRetrievalConfig().RETRIEVAL_TOP_K,
+    },
+    signal,
+  );
 }
