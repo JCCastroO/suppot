@@ -140,12 +140,28 @@ database, `docker compose down -v` deletes all its data; then run
   tests (`*.integration.test.ts`) start their own database container.
 - `npx vitest run --project unit` runs the unit tests without Docker.
 
+### End-to-end and accessibility tests
+
+Install the browser once, and again after an update of `@playwright/test`:
+
+```bash
+npx playwright install chromium
+```
+
+On Linux, add `--with-deps` to also install its system packages.
+
+`npm run test:e2e` builds the app, starts it on `http://localhost:3100` and runs
+the tests of `tests/e2e/` (`*.e2e.ts`) in Chromium. It fails when something else
+already uses the port. It needs no Docker, key or `.env.local`: the variables of
+`.env.example` are emptied, the AI provider is the fake, and the database URL
+points to a closed port.
+
 ## Branch protection
 
 `main` is protected by a repository setting, which is not part of the code:
 
 - A pull request is required, with 0 required approvals.
-- The checks `quality`, `test`, `migrations` and `build` are required.
+- The checks `quality`, `test`, `migrations`, `build` and `e2e` are required.
 - Branches must be up to date before merging.
 - The rules also apply to administrators.
 - Force pushes and deletion are blocked.
