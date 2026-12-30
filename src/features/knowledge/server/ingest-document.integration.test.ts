@@ -147,13 +147,37 @@ describe("ingestDocument", () => {
     );
     // Without spaces, which the two readers of the PDF place differently.
     const squeezed = (text: string) => text.replace(/\s+/g, "");
-    for (const chunk of stored) {
+    const expected = await createFakeProvider().embed(
+      stored.map((chunk) => chunk.content),
+    );
+    if (!expected.ok) throw new Error(expected.error.code);
+    for (const [index, chunk] of stored.entries()) {
       expect(chunk.documentId).toBe(summary.id);
       expect(chunk.embedding).toHaveLength(1536);
+      // The column holds single precision floats.
+      const vector = expected.value.vectors[index];
+      const differences = chunk.embedding.map((value, i) =>
+        Math.abs(value - vector[i]),
+      );
+      expect(Math.max(...differences)).toBeLessThan(1e-6);
       expect(squeezed(pages[chunk.page - 1].join(""))).toContain(
         squeezed(chunk.content),
       );
     }
+  });
+
+  it("imports under the signal of its 200 seconds", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(
+        AbortSignal.abort(new DOMException("Too late", "TimeoutError")),
+      );
+
+    const result = await ingestDocument({ name: "manual.pdf", bytes: pdf() });
+
+    expect(timeout).toHaveBeenCalledWith(200_000);
+    expect(result).toEqual(failure("PROCESSING_TIMEOUT"));
+    await expectFailedRow("PROCESSING_TIMEOUT");
   });
 
   it("creates two documents for the same file imported twice", async () => {
@@ -286,10 +310,26 @@ describe("the deadline", () => {
     controller.abort(new DOMException("Too late", "TimeoutError"));
 
   it("stops the extraction", async () => {
-    const result = await run({ signal: AbortSignal.timeout(1) });
+    const provider = createFakeProvider();
+    const embed = vi.spyOn(provider, "embed");
+
+    const result = await run({ provider, signal: AbortSignal.timeout(1) });
 
     expect(result).toEqual(failure("PROCESSING_TIMEOUT"));
+    expect(embed).not.toHaveBeenCalled();
     await expectFailedRow("PROCESSING_TIMEOUT");
+  });
+
+  it("is given to the embedding call", async () => {
+    const { signal } = new AbortController();
+    let given: AbortSignal | undefined;
+    const provider = providerThat((received) => {
+      given = received;
+    });
+
+    expect((await run({ provider, signal })).ok).toBe(true);
+
+    expect(given).toBe(signal);
   });
 
   it("wins over the code of a cancelled embedding call", async () => {
