@@ -2,7 +2,8 @@
 // database failure is thrown, and it holds the query's parameters: only the
 // logger may print it.
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { getDb } from "@/shared/db/client";
@@ -15,6 +16,7 @@ import {
 } from "@/shared/db/schema";
 import { err, ok, type Result } from "@/shared/lib/result";
 
+import type { Exchange } from "./answer-prompt";
 import type { CheckedAnswer, Source } from "./check-answer";
 
 export type Reply = {
@@ -84,6 +86,44 @@ export async function addQuestion(
   }
 
   return err("NOT_FOUND", "The conversation was not found.");
+}
+
+/**
+ * The last `limit` exchanges that came before a question in its conversation,
+ * the oldest first. Only a question with an `answered` or `not_found` reply
+ * counts. The time and id of the question give the order, never the reply's.
+ * The caller has checked that the conversation is the visitor's.
+ */
+export async function findExchanges(
+  questionId: string,
+  limit: number,
+): Promise<Exchange[]> {
+  const current = alias(messages, "current_question");
+  const question = alias(messages, "question");
+  const reply = alias(messages, "reply");
+
+  const newestFirst = await getDb()
+    .select({ question: question.content, answer: reply.content })
+    .from(current)
+    .innerJoin(
+      question,
+      and(
+        eq(question.conversationId, current.conversationId),
+        sql`(${question.createdAt}, ${question.id}) < (${current.createdAt}, ${current.id})`,
+      ),
+    )
+    .innerJoin(
+      reply,
+      and(
+        eq(reply.replyToId, question.id),
+        inArray(reply.outcome, ["answered", "not_found"]),
+      ),
+    )
+    .where(eq(current.id, questionId))
+    .orderBy(desc(question.createdAt), desc(question.id))
+    .limit(limit);
+
+  return newestFirst.reverse();
 }
 
 /**
