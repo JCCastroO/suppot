@@ -148,6 +148,20 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 Put the output in `.env.local` as `SESSION_SECRET`. It has no `$`, so it needs no
 escaping.
 
+### Admin route handlers
+
+Every new admin route handler must use `adminRoute` of `@/features/access`
+instead of `route`, one wrapper for each exported method:
+
+```ts
+export const POST = adminRoute(async (request) => { /* ... */ });
+```
+
+It does what `route` does, and answers 401 without a session. For every method
+except `GET`, `HEAD` and `OPTIONS`, it then answers 403 unless the host and
+port of `Origin` are those of the request: `X-Forwarded-Host`, or `Host` without
+it ([ADR 0017](docs/adr/0017-admin-route-protection.md)).
+
 ## Documents from the command line
 
 Both commands need the database of the section above, with its migrations, and
