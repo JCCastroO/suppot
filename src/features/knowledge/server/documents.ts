@@ -19,6 +19,15 @@ export type DocumentSummary = Pick<
   "id" | "name" | "status" | "pageCount" | "errorCode" | "createdAt"
 >;
 
+const summaryColumns = {
+  id: documents.id,
+  name: documents.name,
+  status: documents.status,
+  pageCount: documents.pageCount,
+  errorCode: documents.errorCode,
+  createdAt: documents.createdAt,
+};
+
 const chunksPerInsert = 100;
 
 const isProcessing = (id: string) =>
@@ -73,14 +82,14 @@ export async function startDocument(
 export async function saveReadyDocument(
   id: string,
   { pageCount, chunks: saved }: { pageCount: number; chunks: EmbeddedChunk[] },
-): Promise<Result<void, "NOT_PROCESSING">> {
+): Promise<Result<DocumentSummary, "NOT_PROCESSING">> {
   return getDb().transaction(async (tx) => {
     // First, because it locks the row: an expiry or a delete waits.
     const updated = await tx
       .update(documents)
       .set({ status: "ready", pageCount })
       .where(isProcessing(id))
-      .returning({ id: documents.id });
+      .returning(summaryColumns);
     if (updated.length === 0) return notProcessing();
 
     for (let from = 0; from < saved.length; from += chunksPerInsert) {
@@ -97,7 +106,7 @@ export async function saveReadyDocument(
       );
     }
 
-    return ok(undefined);
+    return ok(updated[0]);
   });
 }
 
@@ -114,19 +123,22 @@ export async function failDocument(
   return updated.length === 0 ? notProcessing() : ok(undefined);
 }
 
+/** Whether the row is still there, whatever its status. */
+export async function documentExists(id: string): Promise<boolean> {
+  const found = await getDb()
+    .select({ id: documents.id })
+    .from(documents)
+    .where(eq(documents.id, id));
+
+  return found.length > 0;
+}
+
 /** All documents, newest first. */
 export async function listDocuments(): Promise<DocumentSummary[]> {
   await expireStaleDocuments();
 
   return getDb()
-    .select({
-      id: documents.id,
-      name: documents.name,
-      status: documents.status,
-      pageCount: documents.pageCount,
-      errorCode: documents.errorCode,
-      createdAt: documents.createdAt,
-    })
+    .select(summaryColumns)
     .from(documents)
     .orderBy(desc(documents.createdAt), asc(documents.id));
 }
