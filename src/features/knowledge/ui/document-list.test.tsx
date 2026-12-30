@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { documentMessages } from "../document-messages";
 import { DocumentList } from "./document-list";
+import { useDocumentList } from "./use-document-list";
 
 const connectionError =
   "We couldn't reach the server. Check your connection and try again.";
@@ -46,11 +47,18 @@ const processing = () =>
 const answerWith = (...documents: object[]) =>
   fetchMock.mockImplementation(async () => Response.json(documents));
 
+/** The list with its data, as the page shows it, without the upload. */
+function LoadedList() {
+  const { documents, failed, retry } = useDocumentList();
+
+  return <DocumentList documents={documents} failed={failed} retry={retry} />;
+}
+
 /** Lets the given time pass, and what is waiting for an answer finish. */
 const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 async function show() {
-  const view = render(<DocumentList />);
+  const view = render(<LoadedList />);
   await pass();
   return view;
 }
@@ -292,7 +300,7 @@ describe("DocumentList", () => {
     answerWith(processing());
     const page = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
-        <DocumentList />
+        <LoadedList />
       </Activity>
     );
     const { rerender } = render(page("visible"));
@@ -311,7 +319,7 @@ describe("DocumentList", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
     const page = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
-        <DocumentList />
+        <LoadedList />
       </Activity>
     );
     const { rerender } = render(page("visible"));

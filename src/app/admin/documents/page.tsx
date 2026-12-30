@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LogoutButton, requireAdmin } from "@/features/access";
-import { DocumentList } from "@/features/knowledge";
+import { DocumentsPanel } from "@/features/knowledge";
 
 // The fallback is sent to everyone, and so is all that is outside the Suspense
 // (ADR 0017).
@@ -22,7 +22,7 @@ async function Documents() {
     <main className="flex flex-col items-start gap-6 p-8">
       <h1 className="text-2xl font-semibold">Documents</h1>
       <LogoutButton />
-      <DocumentList />
+      <DocumentsPanel />
     </main>
   );
 }
