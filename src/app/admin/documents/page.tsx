@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LogoutButton, requireAdmin } from "@/features/access";
+import { DocumentList } from "@/features/knowledge";
 
 // The fallback is sent to everyone, and so is all that is outside the Suspense
 // (ADR 0017).
@@ -13,7 +14,6 @@ export default function DocumentsPage() {
   );
 }
 
-// A placeholder: spec 07 replaces the content and keeps the session check.
 async function Documents() {
   const session = await requireAdmin();
   if (!session.ok) redirect("/admin/login");
@@ -22,6 +22,7 @@ async function Documents() {
     <main className="flex flex-col items-start gap-6 p-8">
       <h1 className="text-2xl font-semibold">Documents</h1>
       <LogoutButton />
+      <DocumentList />
     </main>
   );
 }

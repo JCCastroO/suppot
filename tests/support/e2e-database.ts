@@ -46,6 +46,19 @@ export async function insertDocument({
   return rows[0].id;
 }
 
+/** Ends the processing of a document, as a finished import does. */
+export async function markDocumentReady(
+  id: string,
+  pageCount: number,
+): Promise<void> {
+  await withClient((client) =>
+    client.query(
+      "UPDATE documents SET status = 'ready', page_count = $2 WHERE id = $1",
+      [id, pageCount],
+    ),
+  );
+}
+
 async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
   // Never DATABASE_URL, which may be the database of a developer.
   const connectionString = process.env.E2E_DATABASE_URL;

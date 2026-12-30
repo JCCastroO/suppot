@@ -17,3 +17,4 @@ export {
   type RetrievedChunk,
   type SearchOutput,
 } from "./server/search-chunks";
+export { DocumentList } from "./ui/document-list";
