@@ -42,6 +42,14 @@ describe("ADMIN_PASSWORD_HASH", () => {
     expect(parseEnv(adminPasswordSchema, env)).toEqual(env);
   });
 
+  it("accepts other cost parameters", () => {
+    const env = {
+      ADMIN_PASSWORD_HASH: hash.replace("m=19456,t=2,p=1", "m=65536,t=3,p=4"),
+    };
+
+    expect(parseEnv(adminPasswordSchema, env)).toEqual(env);
+  });
+
   it("rejects a hash damaged by $ expansion", () => {
     // What Next.js makes of the hash when its $ are not escaped.
     const damaged = loadedByNext(
@@ -75,6 +83,14 @@ describe("ADMIN_PASSWORD_HASH", () => {
     ["a cut off hash", hash.slice(0, -1)],
     ["text before it", `x${hash}`],
     ["text after it", `${hash} `],
+    ["an extra character at the end", `${hash}A`],
+    ["a last character that no hash ends with", `${hash.slice(0, -1)}B`],
+    ["a hash part pasted twice", hash + "A".repeat(43)],
+    ["a salt that is too long", hash.replace("p=1$", "p=1$A")],
+    ["no memory", hash.replace("m=19456", "m=0")],
+    ["too much memory", hash.replace("m=19456", "m=99999999999")],
+    ["no iterations", hash.replace("t=2", "t=0")],
+    ["no parallelism", hash.replace("p=1", "p=0")],
     ["a plain password", "hunter2-hunter2"],
   ])("rejects %s", (_, value) => {
     rejected("ADMIN_PASSWORD_HASH", value);

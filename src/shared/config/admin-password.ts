@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 // The whole PHC string, anchored at both ends: $ expansion and leftover \$
-// escapes break it. Any cost parameters pass, because verification reads them
-// from the hash. 22 and 43 characters are a 16-byte salt and a 32-byte hash.
+// escapes break it. Verification reads the cost parameters from the hash, so any
+// usable ones pass: not zero, not absurdly large, and at least 8 KiB of memory
+// per lane, as Argon2 requires.
+// The salt is 16 bytes and the hash 32: exactly 22 and 43 characters. The last
+// character of each carries unused bits, which must be zero.
 const argon2idHash =
-  /^\$argon2id\$v=19\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]{22,}\$[A-Za-z0-9+/]{43,}$/;
+  /^\$argon2id\$v=19\$m=[1-9]\d{3,6},t=[1-9]\d?,p=[1-9]\d?\$[A-Za-z0-9+/]{21}[AQgw]\$[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$/;
 
 export const adminPasswordSchema = z.object({
   /** Made by `npm run hash-password`. */
