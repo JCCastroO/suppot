@@ -11,14 +11,23 @@ import { getRetrievalConfig } from "@/shared/config";
 import { logger } from "@/shared/lib/logger";
 import { err, ok, type Result } from "@/shared/lib/result";
 
-import { buildAnswerPrompt } from "./answer-prompt";
+import {
+  buildAnswerPrompt,
+  historyLimit,
+  type Exchange,
+} from "./answer-prompt";
 import {
   checkAnswer,
   notFoundAnswer,
   type CheckedAnswer,
   type Source,
 } from "./check-answer";
-import { addQuestion, saveReply, startConversation } from "./conversations";
+import {
+  addQuestion,
+  findExchanges,
+  saveReply,
+  startConversation,
+} from "./conversations";
 import { createHoldBack } from "./no-answer";
 import { passesRetrievalGate } from "./retrieval-gate";
 
@@ -147,10 +156,11 @@ export async function openAnswer({
 async function streamText(
   question: string,
   chunks: RetrievedChunk[],
+  history: Exchange[],
   send: Send,
 ): Promise<Result<{ text: string; usage: TokenUsage }, AiErrorCode>> {
   const events = getAiProvider().streamAnswer({
-    ...buildAnswerPrompt({ question, chunks, history: [] }),
+    ...buildAnswerPrompt({ question, chunks, history }),
     maxOutputTokens,
   });
   const holdBack = createHoldBack();
@@ -172,12 +182,18 @@ async function streamText(
 
 /** Searches, asks the model and checks its text. Saves nothing. */
 async function createAnswer(
-  question: string,
+  { questionId, question }: OpenedAnswer,
   send: Send,
   stats: Stats,
 ): Promise<Ending> {
+  const history = await findExchanges(questionId, historyLimit);
+  // A follow-up may not say what it is about, so the previous question is
+  // searched with it (spec 08, requirement 10).
+  const previous = history.at(-1);
+  const searchText = previous ? `${previous.question}\n${question}` : question;
+
   let start = performance.now();
-  const searched = await searchChunks(question);
+  const searched = await searchChunks(searchText);
   stats.searchMs = since(start);
   if (!searched.ok) return failed(searched.error.code, stats);
 
@@ -191,7 +207,7 @@ async function createAnswer(
   }
 
   start = performance.now();
-  const answered = await streamText(question, chunks, send);
+  const answered = await streamText(question, chunks, history, send);
   stats.modelMs = since(start);
   if (!answered.ok) return failed(answered.error.code, stats);
 
@@ -235,16 +251,17 @@ const toDone = ({ outcome, content, sources }: CheckedAnswer): ChatEvent => ({
  * fails, the question stays without a reply.
  */
 export async function writeAnswer(
-  { conversationId, questionId, replyId, question }: OpenedAnswer,
+  opened: OpenedAnswer,
   send: Send,
 ): Promise<void> {
+  const { conversationId, questionId, replyId } = opened;
   const startedAt = performance.now();
   const emit = guarded(send, replyId);
   const stats: Stats = {};
 
   let ending: Ending;
   try {
-    ending = await createAnswer(question, emit, stats);
+    ending = await createAnswer(opened, emit, stats);
   } catch (error) {
     logger.error({ replyId, err: error }, "Answering failed");
     stats.errorCode = "INTERNAL_ERROR";
