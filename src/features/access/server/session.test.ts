@@ -95,6 +95,7 @@ describe("the public API of the feature", () => {
     expect(Object.keys(access).sort()).toEqual([
       "LoginForm",
       "LogoutButton",
+      "adminRoute",
       "hashPassword",
       "login",
       "logout",
