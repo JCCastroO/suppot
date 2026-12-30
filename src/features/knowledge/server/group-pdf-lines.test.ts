@@ -57,6 +57,21 @@ describe("groupPdfLines", () => {
     expect(groupPdfLines(items)).toEqual([["one"], ["two"], ["three"]]);
   });
 
+  it("keeps the lines of a paragraph with a line spacing of 1.5", () => {
+    const items = [
+      at("one", 0, 100),
+      at("two", 0, 81.5),
+      at("three", 0, 63),
+      at("four", 0, 32),
+      at("five", 0, 13.5),
+    ];
+
+    expect(groupPdfLines(items)).toEqual([
+      ["one", "two", "three"],
+      ["four", "five"],
+    ]);
+  });
+
   it("separates a heading from the text below it", () => {
     const items = [
       at("Heading", 0, 100, 20),

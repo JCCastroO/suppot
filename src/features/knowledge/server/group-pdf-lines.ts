@@ -23,8 +23,9 @@ type Line = {
 // All in multiples of the font height.
 const sameLine = 0.5;
 const wordGap = 0.15;
-// Lines of one paragraph are rarely further apart than this.
-const widestLineDistance = 1.5;
+// Lines of one paragraph are rarely further apart than this: a line spacing of
+// 1.5 in a word processor is about 1.85 font heights.
+const widestLineDistance = 2;
 // A paragraph gap is this much larger than the line distance.
 const paragraphFactor = 1.2;
 
