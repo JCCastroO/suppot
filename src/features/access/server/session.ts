@@ -54,6 +54,7 @@ export async function createSession(): Promise<void> {
  */
 export async function destroySession(): Promise<void> {
   const store = await cookies();
+  if (!store.get(cookieName)) return;
 
   store.set(cookieName, "", { ...cookieAttributes(), maxAge: 0 });
 }

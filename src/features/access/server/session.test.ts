@@ -91,9 +91,11 @@ afterEach(() => {
 });
 
 describe("the public API of the feature", () => {
-  it("offers requireAdmin, but not creating or destroying a session", () => {
+  it("offers no way to create or destroy a session directly", () => {
     expect(Object.keys(access).sort()).toEqual([
       "hashPassword",
+      "login",
+      "logout",
       "requireAdmin",
     ]);
   });
