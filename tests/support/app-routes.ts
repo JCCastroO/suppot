@@ -6,7 +6,13 @@ import { join } from "node:path";
 // is protected (ADR 0017). Every route is the admin's unless it is listed here.
 
 /** The paths that anyone may open. A new public route is added here. */
-export const publicRoutes = ["/", "/admin/login", "/api/health", "/api/health/ready"];
+export const publicRoutes = [
+  "/",
+  "/admin/login",
+  "/api/health",
+  "/api/health/ready",
+  "/api/messages",
+];
 
 export const placeholderId = "00000000-0000-4000-8000-000000000000";
 
