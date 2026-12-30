@@ -70,14 +70,23 @@ async function readBody(
 }
 
 /**
+ * `stoppedEarly` is set when the reading of the body stopped before its end, so
+ * the rest of it may still be on its way. It is not set when the body was
+ * refused untouched or was read to its end.
+ */
+export type UploadResult = Result<IngestInput, UploadErrorCode> & {
+  stoppedEarly?: true;
+};
+
+/**
  * The name and the bytes of the one file in the `file` field of a
  * `multipart/form-data` body. The file itself is not checked. After a failure
- * the body may be unread in part, so answer with `Connection: close`.
+ * with `stoppedEarly`, answer with `Connection: close`.
  */
 export async function readUpload(
   request: Request,
   signal: AbortSignal,
-): Promise<Result<IngestInput, UploadErrorCode>> {
+): Promise<UploadResult> {
   // Refused from the header alone, with the body untouched.
   if (Number(request.headers.get("content-length")) > maxBodyBytes) {
     return tooLarge();
@@ -85,7 +94,7 @@ export async function readUpload(
   if (!request.body) return invalid();
 
   const body = await readBody(request.body, signal);
-  if (!body.ok) return body;
+  if (!body.ok) return { ...body, stoppedEarly: true };
 
   // Not request.formData(), which has no size limit.
   const type = request.headers.get("content-type") ?? "";
