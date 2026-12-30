@@ -19,8 +19,9 @@ const documentsSchema = z.array(documentSchema);
 
 export type ListedDocument = z.infer<typeof documentSchema>;
 
-// "signed-out": an upload was refused for lack of a session. Nothing is
-// requested then, because its 401 would leave the page, and with it the message.
+// "signed-out": an upload or a delete was refused for lack of a session. Nothing
+// is requested then, because its 401 would leave the page, and with it the
+// message.
 type Session = "idle" | "uploading" | "signed-out";
 
 const idsOf = (list: ListedDocument[]) => new Set(list.map(({ id }) => id));
@@ -36,6 +37,10 @@ export function useDocumentList() {
   // The documents of the first answer during the running upload: none of them is
   // taken for its own.
   const knownIds = useRef<Set<string>>(undefined);
+  // Left out of every later answer: one that was requested before the delete
+  // still has them. An id is never used again.
+  const removedIds = useRef(new Set<string>());
+  const deleting = useRef(false);
 
   // The cleanup also runs when Next.js hides a page that was left. A change of
   // `session` or `attempt` aborts the running request and starts a new one.
@@ -55,6 +60,11 @@ export function useDocumentList() {
         if (response.status === 401) {
           // The upload reports its own 401, with a link instead of a redirect.
           if (uploading) return;
+          // So does the delete. Asked again, in case it ends otherwise.
+          if (deleting.current) {
+            timer = setTimeout(load, pollMs);
+            return;
+          }
           // A full load, which also drops the pages kept in memory. This file
           // cannot import next/navigation: the scripts load it through
           // index.ts.
@@ -64,8 +74,9 @@ export function useDocumentList() {
         }
         if (!response.ok) throw new Error(`Status ${response.status}`);
 
-        const list = documentsSchema.parse(await response.json());
+        const answer = documentsSchema.parse(await response.json());
         if (signal.aborted) return;
+        const list = answer.filter(({ id }) => !removedIds.current.has(id));
         setDocuments(list);
         setFailed(false);
 
@@ -118,6 +129,29 @@ export function useDocumentList() {
     setAttempt((previous) => previous + 1);
   }
 
+  /** A 401 to the list does not leave the page until `deleteEnded`. */
+  function deleteStarted() {
+    deleting.current = true;
+  }
+
+  /** `removedId` is the document that is no longer there, if one is not. */
+  function deleteEnded({
+    removedId,
+    signedOut,
+  }: {
+    removedId?: string;
+    signedOut: boolean;
+  }) {
+    deleting.current = false;
+    if (signedOut) setSession("signed-out");
+    if (removedId === undefined) return;
+
+    removedIds.current.add(removedId);
+    setDocuments((list) => list?.filter(({ id }) => id !== removedId));
+    // The session is there again, so the list is polled again.
+    setSession((current) => (current === "signed-out" ? "idle" : current));
+  }
+
   return {
     documents,
     failed,
@@ -125,5 +159,7 @@ export function useDocumentList() {
     uploadListed,
     uploadStarted,
     uploadEnded,
+    deleteStarted,
+    deleteEnded,
   };
 }
