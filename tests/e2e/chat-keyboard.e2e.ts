@@ -279,6 +279,66 @@ for (const [name, answer, texts] of [
   });
 }
 
+for (const [name, ending, text] of [
+  ["a finished answer", doneEvent, told],
+  [
+    "a failure",
+    ["error", { code: "ANSWER_FAILED", message: failure, retryable: true }],
+    failure,
+  ],
+] as [string, [string, object], string][]) {
+  test(`${name} is told once while a source is open`, async ({ page }) => {
+    await controlAnswer(page, answered, held);
+    await openChat(page);
+    await button(page, heldQuestion).click();
+    await expect(button(page, citationName)).toHaveCount(1);
+    await input(page).fill("And boots?");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sentMessages(page)).toHaveLength(2);
+    const announced = await watchLiveRegion(page);
+    await tabTo(page, button(page, citationName), "Shift+Tab");
+    await page.keyboard.press("Enter");
+    // The region that a modal dialog leaves live is the one inside it.
+    const inside = page.locator("dialog:modal").getByRole("status");
+    await expect(inside).toHaveText("");
+
+    await addEvent(page, ...ending);
+
+    await expect(inside).toHaveText(text);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog")).toHaveCount(0);
+    await expect(button(page, citationName).first()).toBeFocused();
+    // Not a second time, outside the dialog.
+    expect((await announced()).filter(Boolean)).toEqual([]);
+  });
+}
+
+test("the support contact is reached with the keyboard", async ({ page }) => {
+  await controlAnswer(page, {
+    kind: "stream",
+    events: [
+      startEvent,
+      [
+        "done",
+        {
+          outcome: "not_found",
+          content: "I couldn't find this in the help documents.",
+          sources: [],
+        },
+      ],
+    ],
+  });
+  await openChat(page);
+  await button(page, heldQuestion).click();
+  await expect(input(page)).toBeFocused();
+
+  await tabTo(
+    page,
+    page.getByRole("link", { name: "support@northwind-outfitters.example" }),
+    "Shift+Tab",
+  );
+});
+
 const lines = (count: number) => "A line of the answer.\n".repeat(count);
 const scrollPosition = (page: Page) => page.evaluate(() => window.scrollY);
 /** How far the page can still be scrolled down. */
