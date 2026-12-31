@@ -127,7 +127,7 @@ describe("the source panel", () => {
     await open();
 
     expect(dialog().classList).toContain("open:flex");
-    expect(dialog().classList).toContain("max-h-[80dvh]");
+    expect(dialog().classList).toContain("h-dvh");
     expect(excerpt().classList).toContain("overflow-y-auto");
     expect(excerpt().classList).toContain("min-h-0");
     expect(excerpt().tabIndex).toBe(0);
