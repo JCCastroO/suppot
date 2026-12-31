@@ -1,7 +1,7 @@
 [
   {
     "id": "held-out-refund-arrival",
-    "question": "You have had my parcel for a while. How soon should the money show up at my bank?",
+    "question": "The parcel I sent back has reached you. How soon should the money show up at my bank?",
     "answerable": true,
     "expectedSources": [
       {
@@ -54,7 +54,7 @@
     "tags": [
       "paraphrase"
     ],
-    "passage": "The warranty stays with the product, so a person who received it as a present can also make a claim with that number."
+    "passage": "Your order number is enough as proof of purchase. The warranty stays with the product, so a person who received it as a present can also make a claim with that number."
   },
   {
     "id": "held-out-cancel-order",
