@@ -4,6 +4,18 @@
 import type { ChatSource } from "../chat-events";
 
 export const chatTexts = {
+  /** Each is answered by the documents of the demo. */
+  suggestedQuestions: [
+    "Can I return shoes I've already worn?",
+    "How long does delivery take?",
+    "What does the warranty cover?",
+    "How do I reset my password?",
+  ],
+  questionLabel: "Your question",
+  send: "Send",
+  questionTooLong:
+    "Your question is too long to send. Use 500 characters or fewer.",
+  characterCount: (length: number, limit: number) => `${length} / ${limit}`,
   searching: "Searching the documents...",
   slowStart: "Waking up the demo. This can take a few seconds.",
   stopped: "Stopped",

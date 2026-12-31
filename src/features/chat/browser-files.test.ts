@@ -15,6 +15,7 @@ const allowed = [
   "./read-events",
   "./turnstile-script",
   "./use-chat",
+  "./use-turnstile",
 ];
 
 const browserFiles = [
@@ -23,6 +24,7 @@ const browserFiles = [
   "./question-limits.ts",
   "./ui/answer-text.tsx",
   "./ui/ask-question.ts",
+  "./ui/chat-panel.tsx",
   "./ui/chat-state.ts",
   "./ui/chat-texts.ts",
   "./ui/read-events.ts",

@@ -56,6 +56,9 @@ const runningOf = (state: ChatState) => {
   return latest && "requestId" in latest ? latest : undefined;
 };
 
+/** Whether a request runs. Then no other can be sent. */
+export const isRunning = (state: ChatState) => runningOf(state) !== undefined;
+
 /** The text so far. */
 const textOf = (running: Running) =>
   running.status === "streaming" ? running.text : "";
