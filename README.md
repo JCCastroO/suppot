@@ -261,7 +261,9 @@ through the production code, and prints the outcome of each and a summary, never
 the text of a question, an answer or a document
 ([ADR 0026](docs/adr/0026-running-the-evaluation-through-the-chat-feature.md)).
 **Each run pays for its calls**, unless `AI_PROVIDER` is `fake`, so it runs only
-on demand. It is not part of the tests or of CI. It saves no report yet.
+on demand. It is not part of the tests or of CI. Each run saves a JSON and a
+Markdown report in `docs/eval/`. [docs/eval/README.md](docs/eval/README.md) has
+the steps of a run, the manual review and the options.
 
 It starts only when:
 
