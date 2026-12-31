@@ -10,6 +10,15 @@ function toMicros(dollars: string): number {
   return Number(whole) * 1_000_000 + Number(fraction.padEnd(6, "0"));
 }
 
+/** A positive whole number, such as a number of questions. */
+const dailyLimit = (fallback: string) =>
+  z
+    .string()
+    .regex(/^\d+$/)
+    .default(fallback)
+    .transform(Number)
+    .pipe(z.number().int().positive());
+
 export const usageSchema = z
   .object({
     /** The most that a UTC month may cost. 0 pauses the demo (spec 09). */
@@ -19,5 +28,13 @@ export const usageSchema = z
       .default("3")
       .transform(toMicros)
       .refine(Number.isSafeInteger),
+    /** Questions of one visitor in a UTC day. */
+    VISITOR_DAILY_LIMIT: dailyLimit("20"),
+    /** Questions of one IP address, or IPv6 /64 network, in a UTC day. */
+    IP_DAILY_LIMIT: dailyLimit("60"),
   })
-  .transform((env) => ({ monthlyCostCapMicros: env.MONTHLY_COST_CAP_USD }));
+  .transform((env) => ({
+    monthlyCostCapMicros: env.MONTHLY_COST_CAP_USD,
+    visitorDailyLimit: env.VISITOR_DAILY_LIMIT,
+    ipDailyLimit: env.IP_DAILY_LIMIT,
+  }));
