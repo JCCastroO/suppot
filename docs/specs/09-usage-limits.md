@@ -39,6 +39,8 @@ settleUsage(reservation: Reservation, usage: ActualUsage): Promise<void>
 
 `VISITOR_LIMIT` also covers the IP limit.
 
+These are the messages for a visitor. For a refused import, the admin reads the message of `DEMO_PAUSED` in [stage 07](07-documents-admin.md#messages).
+
 ## Cost formula
 
 ```text
