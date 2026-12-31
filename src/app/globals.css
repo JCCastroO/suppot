@@ -44,14 +44,24 @@ body {
     outline-offset: 2px;
   }
 
-  /* The composer of the chat stays at the bottom of the window. What takes the
-     focus is scrolled clear of it (WCAG 2.2, 2.4.11). Not while the focus is in
+  /* The composer of the chat stays at the bottom of a window that is tall
+     enough, at the same height as here (chat-panel.tsx). What takes the focus
+     is then scrolled clear of it (WCAG 2.2, 2.4.11). Not while the focus is in
      the composer: the browser would scroll the page to clear it of itself. */
-  html:has([data-composer]) {
-    scroll-padding-bottom: 16rem;
-  }
+  @media (min-height: 30rem) {
+    html:has([data-composer]) {
+      scroll-padding-bottom: 16rem;
+    }
 
-  html:has([data-composer] :focus) {
-    scroll-padding-bottom: 0;
+    /* Narrower, the composer wraps to more lines. */
+    @media (width < 30rem) {
+      html:has([data-composer]) {
+        scroll-padding-bottom: 19rem;
+      }
+    }
+
+    html:has([data-composer] :focus) {
+      scroll-padding-bottom: 0;
+    }
   }
 }

@@ -331,3 +331,130 @@ test("the favicon is the one of the design", async ({ page, request }) => {
   expect(await pixelOf(page, "/favicon.ico", 16, 16)).toBe(highlight);
   expect(await pixelOf(page, "/favicon.ico", 16, 4)).toBe(ink);
 });
+
+/** Below this height, 30rem, the composer is not sticky. */
+const stickyHeight = 480;
+
+async function expectFullyInView(page: Page, control: Locator) {
+  const box = await boxOf(control);
+
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+}
+
+for (const width of [320, 1440]) {
+  test.describe(`a window ${width} wide and too low for the composer`, () => {
+    test.use({ viewport: { width, height: 256 } });
+
+    test("shows each suggested question that takes the focus", async ({
+      page,
+    }) => {
+      await openChat(page);
+      await expect(input(page)).toBeVisible();
+      const questions = page.getByRole("main").getByRole("button", {
+        name: /\?$/,
+      });
+      await expect(questions).toHaveCount(4);
+
+      for (const question of await questions.all()) {
+        // The rail scrolls on its own here, and may take the focus first.
+        for (let presses = 0; presses < 3; presses += 1) {
+          await page.keyboard.press("Tab");
+          if (await question.evaluate((q) => q === document.activeElement)) {
+            break;
+          }
+        }
+        await expect(question).toBeFocused();
+        await expectFullyInView(page, question);
+      }
+    });
+
+    test("shows a citation that takes the focus", async ({ page }) => {
+      const lines = "A line of the answer.\n".repeat(40);
+      await controlAnswer(page, {
+        kind: "stream",
+        events: [startEvent, doneEvent(`${lines}Cited [1].\n${lines}`)],
+      });
+      await openChat(page);
+      await page.getByRole("button", { name: heldQuestion }).click();
+      const citation = page.getByRole("button", { name: citationName });
+      await expect(citation).toBeAttached();
+      await input(page).focus();
+
+      await page.keyboard.press("Shift+Tab");
+
+      await expect(citation).toBeFocused();
+      await expectFullyInView(page, citation);
+    });
+  });
+}
+
+test("the composer is sticky only in a window that is tall enough", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: stickyHeight - 1 });
+  await openChat(page);
+  await expect(input(page)).toBeVisible();
+
+  expect(await styleOf(composer(page), "position")).toBe("static");
+
+  await page.setViewportSize({ width: 1440, height: stickyHeight });
+
+  expect(await styleOf(composer(page), "position")).toBe("sticky");
+});
+
+// The composer is at its tallest here: narrow, and with a too-long question.
+for (const height of [stickyHeight, 568]) {
+  test.describe(`a window 320 wide and ${height} high`, () => {
+    test.use({ viewport: { width: 320, height } });
+
+    test("shows what takes the focus above the composer", async ({ page }) => {
+      const lines = "A line of the answer.\n".repeat(40);
+      await controlAnswer(page, {
+        kind: "stream",
+        events: [startEvent, doneEvent(`${lines}Cited [1].\n${lines}`)],
+      });
+      await openChat(page);
+      await page.getByRole("button", { name: heldQuestion }).click();
+      const citation = page.getByRole("button", { name: citationName });
+      await expect(citation).toBeAttached();
+      await input(page).fill("a".repeat(501));
+      // Just behind the top of the composer.
+      const { y } = await boxOf(composer(page));
+      await citation.evaluate((element, y) => {
+        window.scrollBy(0, element.getBoundingClientRect().top - y - 3);
+      }, y);
+      expect((await boxOf(citation)).y).toBeGreaterThan(y);
+
+      await page.keyboard.press("Shift+Tab");
+
+      await expect(citation).toBeFocused();
+      await expectFullyInView(page, citation);
+      const chip = await boxOf(citation);
+      expect(chip.y + chip.height).toBeLessThanOrEqual(
+        (await boxOf(composer(page))).y,
+      );
+    });
+
+    test("shows each suggested question that takes the focus", async ({
+      page,
+    }) => {
+      await openChat(page);
+      await expect(input(page)).toBeVisible();
+
+      for (const question of await page
+        .getByRole("main")
+        .getByRole("button", { name: /\?$/ })
+        .all()) {
+        await page.keyboard.press("Tab");
+
+        await expect(question).toBeFocused();
+        await expectFullyInView(page, question);
+        const box = await boxOf(question);
+        expect(box.y + box.height).toBeLessThanOrEqual(
+          (await boxOf(composer(page))).y,
+        );
+      }
+    });
+  });
+}
