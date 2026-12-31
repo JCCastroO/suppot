@@ -20,6 +20,8 @@ const bodySchema = z.object({
     .refine((question) => question.length <= maxQuestionLength)
     // PostgreSQL cannot store it.
     .refine((question) => !question.includes("\0")),
+  // Its length is for the bot check, which has its own message (ADR 0024).
+  turnstileToken: z.string().optional(),
 });
 
 export type QuestionRequest = z.infer<typeof bodySchema>;
@@ -38,8 +40,9 @@ const isSmall = (contentLength: string | null) =>
   /^\d+$/.test(contentLength ?? "") && Number(contentLength) <= maxBodyBytes;
 
 /**
- * The question, trimmed, and the id of its conversation if it continues one.
- * The id is only checked for its form, not for its owner.
+ * The question, trimmed, the id of its conversation if it continues one, and
+ * the token of the bot check if one was sent. The id is only checked for its
+ * form, not for its owner, and the token only to be text.
  */
 export async function readQuestion(
   request: Request,

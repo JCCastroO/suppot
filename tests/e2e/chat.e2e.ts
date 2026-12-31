@@ -9,6 +9,7 @@ import {
 import { fakeAdminPassword } from "../support/admin-env";
 import { buildPdf } from "../support/build-pdf";
 import { resetDatabase } from "../support/e2e-database";
+import { dummyTurnstileToken } from "../support/turnstile-env";
 
 // `POST /api/messages` on the built server (spec 08), with the fake provider of
 // playwright.config.ts. Its vectors are similar for texts that share words.
@@ -44,7 +45,14 @@ async function uploadManual(page: Page, baseURL: string) {
 }
 
 const ask = (request: APIRequestContext, conversationId?: string) =>
-  request.post("/api/messages", { data: { conversationId, question } });
+  request.post("/api/messages", {
+    data: {
+      conversationId,
+      question,
+      // Only a new conversation is checked.
+      turnstileToken: conversationId ? undefined : dummyTurnstileToken,
+    },
+  });
 
 async function eventsOf(response: APIResponse) {
   expect(response.status()).toBe(200);

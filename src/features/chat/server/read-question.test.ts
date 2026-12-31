@@ -52,6 +52,46 @@ describe("the body of a message", () => {
     });
   });
 
+  it("gives the token of the bot check when there is one", async () => {
+    expect(await send({ question: "Why?", turnstileToken: "" })).toEqual({
+      ok: true,
+      value: { question: "Why?", turnstileToken: "" },
+    });
+  });
+
+  // The bot check refuses it, with its own message.
+  it("does not check the length of the token", async () => {
+    const turnstileToken = "a".repeat(2049);
+
+    expect(await send({ question: "Why?", turnstileToken })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it.each([
+    ["letters of 1 byte", "a".repeat(500)],
+    ["letters of 3 bytes", "語".repeat(500)],
+    ["emoji", "😀".repeat(250)],
+    ["line breaks and quotes", `a${'\n"'.repeat(249)}a`],
+  ])(
+    "takes the longest question and token together: %s",
+    async (_, question) => {
+      const body = {
+        conversationId,
+        question,
+        turnstileToken: "a".repeat(2048),
+      };
+
+      expect(await send(body)).toMatchObject({ ok: true });
+    },
+  );
+
+  it.each(["1", "null"])("refuses the token %s", async (turnstileToken) => {
+    const body = `{"question":"Why?","turnstileToken":${turnstileToken}}`;
+
+    expect(await codeOf(request(body))).toBe("INVALID_INPUT");
+  });
+
   it("ignores unknown fields", async () => {
     expect(await send({ question: "Why?", visitorId: "x" })).toStrictEqual({
       ok: true,

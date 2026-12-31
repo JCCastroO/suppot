@@ -10,6 +10,7 @@ import {
   reserveCost,
   reserveQuestion,
   settleUsage,
+  verifyVisitor,
   type LimitErrorCode,
   type Reservation,
 } from "@/features/usage";
@@ -103,12 +104,18 @@ export type OpenedAnswer = {
 };
 
 /**
- * Who asks: a visitor, with the daily limits and the monthly cap, or the
- * evaluation, with the cap only. `visitorId` is the owner of the conversation.
- * `ip` is the plain address from `clientIp`.
+ * Who asks: a visitor, with the bot check, the daily limits and the monthly
+ * cap, or the evaluation, with the cap only. `visitorId` is the owner of the
+ * conversation. `ip` is the plain address from `clientIp`, and
+ * `turnstileToken` the one of the widget, for a new conversation.
  */
 export type Asker =
-  | { kind: "visitor"; visitorId: string; ip: string }
+  | {
+      kind: "visitor";
+      visitorId: string;
+      ip: string;
+      turnstileToken?: string;
+    }
   | { kind: "evaluation"; visitorId: string };
 
 type Send = (event: ChatEvent) => void;
@@ -171,10 +178,11 @@ function reserveAnswer(
 
 /**
  * Does everything that can still fail before the events start: it checks that
- * the conversation is the asker's, reserves the cost and saves the question, in
- * this order (ADR 0002). A conversation of another visitor is not found, and
- * then nothing is reserved or written. A refusal by a limit writes nothing. A
- * database failure is thrown.
+ * the conversation is the asker's, makes the bot check, reserves the cost and
+ * saves the question, in this order (ADR 0002). A conversation of another
+ * visitor is not found, and then nothing is checked, reserved or written. Only
+ * a visitor's new conversation is checked (ADR 0024). A refusal by the check or
+ * by a limit writes nothing. A database failure is thrown.
  */
 export async function openAnswer({
   asker,
@@ -185,13 +193,21 @@ export async function openAnswer({
   question: string;
   /** Unset for a new conversation. */
   conversationId?: string;
-}): Promise<Result<OpenedAnswer, "NOT_FOUND" | LimitErrorCode>> {
+}): Promise<
+  Result<OpenedAnswer, "NOT_FOUND" | "BOT_CHECK_FAILED" | LimitErrorCode>
+> {
   const { visitorId } = asker;
   if (
     conversationId !== undefined &&
     !(await ownsConversation(conversationId, visitorId))
   ) {
     return err("NOT_FOUND", "The conversation was not found.");
+  }
+
+  // A follow-up needs no check, and a token that it sends is ignored.
+  if (conversationId === undefined && asker.kind === "visitor") {
+    const verified = await verifyVisitor(asker.turnstileToken);
+    if (!verified.ok) return verified;
   }
 
   const reserved = await reserveAnswer(

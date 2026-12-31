@@ -41,6 +41,10 @@ import {
 import { fakeAdminEnv } from "../../../../tests/support/admin-env";
 import { createTestDatabase } from "../../../../tests/support/database";
 import { closePool } from "../../../../tests/support/pool";
+import {
+  dummyTurnstileToken,
+  fakeTurnstileEnv,
+} from "../../../../tests/support/turnstile-env";
 import { openAnswer, writeAnswer, type ChatEvent } from "../index";
 import { saveReply } from "./conversations";
 import { estimateAnswerCost } from "./estimate-answer-cost";
@@ -80,6 +84,7 @@ beforeAll(async () => {
   vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
   // The IP address is stored as an HMAC with a key derived from it.
   vi.stubEnv("SESSION_SECRET", fakeAdminEnv.SESSION_SECRET);
+  vi.stubEnv("TURNSTILE_SECRET_KEY", fakeTurnstileEnv.TURNSTILE_SECRET_KEY);
   // The cost of a reservation has the price of the configured models.
   vi.stubEnv("AI_PROVIDER", "fake");
   vi.stubEnv("OPENAI_ANSWER_MODEL", "");
@@ -117,6 +122,10 @@ beforeEach(() => {
   modelCalls = [];
   searches = [];
   useProvider();
+  // In place of Cloudflare, which no test calls.
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ success: true }),
+  );
 });
 
 afterEach(async () => {
@@ -139,7 +148,12 @@ const otherVisitor = "5a1c9e3d-7b42-4f08-a6d1-92e4c0b7f315";
 const unknownId = "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d";
 
 const asVisitor = (visitorId: string) =>
-  ({ kind: "visitor", visitorId, ip: "unknown" }) as const;
+  ({
+    kind: "visitor",
+    visitorId,
+    ip: "unknown",
+    turnstileToken: dummyTurnstileToken,
+  }) as const;
 
 // The fake's vectors are similar for texts that share words.
 const question = "secret refunds take how many days";
@@ -317,6 +331,66 @@ describe("openAnswer", () => {
 
 const usageRows = () =>
   getDb().select().from(usageDaily).orderBy(asc(usageDaily.subject));
+
+describe("the bot check of openAnswer", () => {
+  const withoutToken = {
+    kind: "visitor",
+    visitorId: visitor,
+    ip: "unknown",
+  } as const;
+
+  it("is made before anything is reserved or saved", async () => {
+    let seen: unknown[] | undefined;
+    vi.mocked(fetch).mockImplementation(async () => {
+      seen = [...(await usageRows()), ...(await storedMessages())];
+      return Response.json({ success: true });
+    });
+
+    await open();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([]);
+    expect(await usageRows()).not.toEqual([]);
+  });
+
+  it("refuses before anything is reserved, saved or asked", async () => {
+    const result = await openAnswer({ asker: withoutToken, question });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "BOT_CHECK_FAILED" },
+    });
+    expect(await usageRows()).toEqual([]);
+    expect(await storedMessages()).toEqual([]);
+    expect(await getDb().select().from(conversations)).toEqual([]);
+    expect(searches).toEqual([]);
+    expect(modelCalls).toEqual([]);
+  });
+
+  it("is not made for a follow-up", async () => {
+    const first = await open();
+    vi.mocked(fetch).mockClear();
+
+    const result = await openAnswer({
+      asker: withoutToken,
+      conversationId: first.conversationId,
+      question: "And then?",
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("is skipped by the evaluation", async () => {
+    const result = await openAnswer({
+      asker: { kind: "evaluation", visitorId: visitor },
+      question,
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
 
 const today = () => new Date().toISOString().slice(0, 10);
 
