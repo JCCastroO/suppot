@@ -13,7 +13,7 @@ describe("the usage configuration", () => {
   it.each<Record<string, string>>([{}, { MONTHLY_COST_CAP_USD: "" }])(
     "caps a month at 3 dollars by default: %o",
     (env) => {
-      expect(parse(env)).toEqual({ monthlyCostCapMicros: 3_000_000 });
+      expect(parse(env)).toMatchObject({ monthlyCostCapMicros: 3_000_000 });
     },
   );
 
@@ -30,7 +30,7 @@ describe("the usage configuration", () => {
     ["1.005", 1_005_000],
     ["1000000", 1_000_000_000_000],
   ])("reads %s as %i millionths", (value, micros) => {
-    expect(parse({ MONTHLY_COST_CAP_USD: value })).toEqual({
+    expect(parse({ MONTHLY_COST_CAP_USD: value })).toMatchObject({
       monthlyCostCapMicros: micros,
     });
   });
@@ -63,6 +63,49 @@ describe("the usage configuration", () => {
   });
 });
 
+describe.each<[string, "visitorDailyLimit" | "ipDailyLimit", number]>([
+  ["VISITOR_DAILY_LIMIT", "visitorDailyLimit", 20],
+  ["IP_DAILY_LIMIT", "ipDailyLimit", 60],
+])("%s", (name, key, fallback) => {
+  it.each<string | undefined>([undefined, ""])(
+    "has a default when %j",
+    (value) => {
+      const env: Record<string, string> =
+        value === undefined ? {} : { [name]: value };
+
+      expect(parse(env)[key]).toBe(fallback);
+    },
+  );
+
+  it.each([
+    ["1", 1],
+    ["250", 250],
+  ])("reads %s", (value, limit) => {
+    expect(parse({ [name]: value })[key]).toBe(limit);
+  });
+
+  it.each([
+    "0",
+    "-1",
+    "+5",
+    "1.5",
+    "20.0",
+    "1e3",
+    "0x10",
+    "Infinity",
+    "twenty",
+    " ",
+    " 20",
+    "20\n",
+    // Too large to be counted exactly.
+    "9007199254740993",
+  ])("rejects %j", (value) => {
+    expect(() => parse({ [name]: value })).toThrow(
+      `Invalid environment: ${name} is invalid`,
+    );
+  });
+});
+
 describe("at server start", () => {
   // A getter caches its value, so each test loads the module anew.
   const start = async () => {
@@ -91,18 +134,36 @@ describe("at server start", () => {
     });
   });
 
-  it("starts without the variable", async () => {
+  it.each(["VISITOR_DAILY_LIMIT", "IP_DAILY_LIMIT"])(
+    "stops on an invalid %s and names it",
+    async (name) => {
+      vi.stubEnv(name, "0");
+
+      await expect(start()).rejects.toMatchObject({
+        name: "ConfigError",
+        message: `Invalid environment: ${name} is invalid`,
+        variables: [name],
+      });
+    },
+  );
+
+  it("starts without the variables", async () => {
     vi.stubEnv("MONTHLY_COST_CAP_USD", "");
+    vi.stubEnv("VISITOR_DAILY_LIMIT", "");
+    vi.stubEnv("IP_DAILY_LIMIT", "");
 
     await expect(start()).resolves.toBeUndefined();
   });
 });
 
 describe("the documentation", () => {
-  it("lists the variable in .env.example, with no value", () => {
-    const path = new URL("../.env.example", import.meta.url);
-    const example = parseEnvFile(readFileSync(path, "utf8"));
+  it.each(["MONTHLY_COST_CAP_USD", "VISITOR_DAILY_LIMIT", "IP_DAILY_LIMIT"])(
+    "lists %s in .env.example, with no value",
+    (name) => {
+      const path = new URL("../.env.example", import.meta.url);
+      const example = parseEnvFile(readFileSync(path, "utf8"));
 
-    expect(example.MONTHLY_COST_CAP_USD).toBe("");
-  });
+      expect(example[name]).toBe("");
+    },
+  );
 });
