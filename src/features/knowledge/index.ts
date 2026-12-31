@@ -12,6 +12,7 @@ export {
   ingestDocument,
   type IngestErrorCode,
 } from "./server/ingest-document";
+export { maxTokens as maxChunkTokens } from "./server/split-page";
 export {
   searchChunks,
   type RetrievedChunk,
