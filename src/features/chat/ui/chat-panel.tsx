@@ -171,7 +171,7 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
                 type="button"
                 disabled={limited}
                 onClick={() => choose(question)}
-                className={`flex items-center justify-between gap-4 border-b text-left ${limited ? "min-h-11 border-line py-2.5 text-base leading-tight font-medium text-disabled-ink lg:min-h-12 lg:text-[17px] lg:leading-tight" : "flex-1 border-control py-4 text-xl leading-[1.2] font-semibold last:border-transparent lg:text-[34px] lg:leading-tight lg:tracking-[-0.02em]"}`}
+                className={`flex items-center justify-between gap-4 border-b text-left ${limited ? "min-h-11 border-line py-2.5 text-base leading-tight font-medium text-disabled-ink lg:min-h-12 lg:text-[17px] lg:leading-tight" : "flex-[1_1_0px] border-control py-4 text-xl leading-[1.2] font-semibold last:border-transparent lg:text-[34px] lg:leading-tight lg:tracking-[-0.02em]"}`}
               >
                 {question}
                 <Icon

@@ -131,6 +131,22 @@ test("the header, the questions and the composer have the sizes of a phone", asy
   expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
 });
 
+test("the suggested questions share the room equally", async ({ page }) => {
+  await openChat(page);
+  await expect(input(page)).toBeVisible();
+  const rows = await page
+    .getByRole("main")
+    .getByRole("button", { name: /\?$/ })
+    .all();
+  expect(rows).toHaveLength(4);
+
+  // Also the one whose question takes two lines.
+  const { height } = await boxOf(rows[0]);
+  for (const row of rows) {
+    expect((await boxOf(row)).height).toBeCloseTo(height, 0);
+  }
+});
+
 test("the input grows with a long question, up to a limit", async ({ page }) => {
   await openChat(page);
 
