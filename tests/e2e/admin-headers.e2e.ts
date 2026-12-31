@@ -35,5 +35,8 @@ test("the home page keeps its headers", async ({ request }) => {
 
   expect(response.status()).toBe(200);
   expect(response.headers()["x-robots-tag"]).toBeUndefined();
-  expect(response.headers()["cache-control"]).toBe("s-maxage=31536000");
+  // Rendered for each request, for the current site key (ADR 0025).
+  expect(response.headers()["cache-control"]).toBe(
+    "private, no-cache, no-store, max-age=0, must-revalidate",
+  );
 });
