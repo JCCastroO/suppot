@@ -22,6 +22,7 @@ export const chatTexts = {
   /** Under a `not_found` answer. The address is fictional. */
   supportPrompt: "You can ask our support team:",
   supportEmail: "support@northwind-outfitters.example",
+  retry: "Try again",
   stopped: "Stopped",
   connectionLost: "Connection lost. This answer is incomplete.",
   conversationExpired:

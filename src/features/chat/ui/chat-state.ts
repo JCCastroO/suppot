@@ -142,7 +142,8 @@ function receive(
           conversationId: undefined,
         };
       }
-      return fail(update.message);
+      // As its `error` event, it cannot be retried.
+      return fail(update.message, update.code !== "SERVICE_UNAVAILABLE");
     case "failed":
       return fail(chatTexts.generalFailure);
     case "bot-check-unavailable":

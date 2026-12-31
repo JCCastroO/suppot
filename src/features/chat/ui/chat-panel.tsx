@@ -14,7 +14,7 @@ import {
 
 import type { ChatSource } from "../chat-events";
 import { maxQuestionLength } from "../question-limits";
-import { isRunning } from "./chat-state";
+import { canRetry, isRunning } from "./chat-state";
 import { chatTexts } from "./chat-texts";
 import { ExchangeAnswer } from "./exchange-answer";
 import { SourcePanel } from "./source-panel";
@@ -24,19 +24,26 @@ import { useTurnstile } from "./use-turnstile";
 /** The site key of the bot check, read by the server at run time (ADR 0025). */
 export function ChatPanel({ siteKey }: { siteKey: string }) {
   const { containerRef, getToken } = useTurnstile(siteKey);
-  const { state, send, stop } = useChat(getToken);
+  const { state, send, retry, stop } = useChat(getToken);
   // Of the citation that was chosen. Unset while the panel is closed.
   const [source, setSource] = useState<ChatSource>();
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
   const tooLongId = useId();
+  const limitId = useId();
 
   // Of the trimmed text, as that is what is sent.
   const length = text.trim().length;
   const tooLong = length > maxQuestionLength;
   const running = isRunning(state);
-  const canSend = length > 0 && !tooLong && !running;
+  const limited = state.limitReason !== undefined;
+  const canSend = length > 0 && !tooLong && !running && !limited;
+  // Only the latest exchange can be retried.
+  const retryable = canRetry(state) ? state.exchanges.length - 1 : undefined;
+  const describedBy = [limited && limitId, tooLong && tooLongId]
+    .filter(Boolean)
+    .join(" ");
 
   // The control that was used is disabled or gone after it, so the focus would
   // be lost.
@@ -63,6 +70,11 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
     if (send(question)) focusInput();
   }
 
+  function onRetry() {
+    retry();
+    focusInput();
+  }
+
   function onStop() {
     stop();
     focusInput();
@@ -84,30 +96,41 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {state.exchanges.length === 0 ? (
-        <div className="flex flex-col items-start gap-2">
-          {chatTexts.suggestedQuestions.map((question) => (
-            <button
-              key={question}
-              type="button"
-              onClick={() => choose(question)}
-              className="rounded border border-zinc-500 px-3 py-2"
-            >
-              {question}
-            </button>
-          ))}
-        </div>
-      ) : (
+      {state.exchanges.length > 0 && (
         <ul className="flex flex-col gap-4">
           {state.exchanges.map((exchange, index) => (
             // Exchanges are only added at the end.
             <li key={index} className="flex flex-col gap-2 break-words">
               <p className="whitespace-pre-wrap">{exchange.question}</p>
-              <ExchangeAnswer exchange={exchange} onSelectSource={setSource} />
+              <ExchangeAnswer
+                exchange={exchange}
+                onSelectSource={setSource}
+                onRetry={index === retryable ? onRetry : undefined}
+              />
             </li>
           ))}
         </ul>
       )}
+      {/* After a limit they are back, disabled, as the input is. */}
+      {(state.exchanges.length === 0 || limited) && (
+        <div className="flex flex-col items-start gap-2">
+          {chatTexts.suggestedQuestions.map((question) => (
+            <button
+              key={question}
+              type="button"
+              disabled={limited}
+              onClick={() => choose(question)}
+              className="rounded border border-zinc-500 px-3 py-2 disabled:opacity-50"
+            >
+              {question}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Always in the page, so that screen readers announce the reason. */}
+      <p id={limitId} role="status">
+        {state.limitReason}
+      </p>
       <form onSubmit={onSubmit} className="flex flex-col items-start gap-2">
         <label htmlFor={inputId}>{chatTexts.questionLabel}</label>
         <textarea
@@ -117,9 +140,10 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           rows={3}
+          disabled={limited}
           aria-invalid={tooLong}
-          aria-describedby={tooLong ? tooLongId : undefined}
-          className="self-stretch rounded border border-zinc-500 px-3 py-2"
+          aria-describedby={describedBy || undefined}
+          className="self-stretch rounded border border-zinc-500 px-3 py-2 disabled:opacity-50"
         />
         {tooLong && (
           <div id={tooLongId}>

@@ -246,6 +246,18 @@ describe("a failure", () => {
     expect(chatReducer(state, retry())).toBe(state);
   });
 
+  it("offers no retry when the refusal is SERVICE_UNAVAILABLE", () => {
+    const state = run([ask(), received(refused("SERVICE_UNAVAILABLE"))]);
+
+    expect(state.exchanges[0]).toMatchObject({
+      status: "failed",
+      message: "The message of SERVICE_UNAVAILABLE.",
+      retryable: false,
+    });
+    expect(canRetry(state)).toBe(false);
+    expect(state.limitReason).toBeUndefined();
+  });
+
   it("that cannot be retried does not block new questions", () => {
     const state = run([
       ask(),
