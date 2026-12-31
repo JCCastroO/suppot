@@ -3,7 +3,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "../support/accessibility";
 import {
   askSuggestion,
-  chatStates,
   controlAnswer,
   heldQuestion,
   holdChatState,
@@ -16,7 +15,8 @@ import {
 } from "../support/chat-states";
 import { resetDatabase } from "../support/e2e-database";
 
-// The failure and limit states of `/` (specs 09 and 10).
+// The failure and limit states of `/` (specs 09 and 10). That each state of
+// spec 10 passes axe is in chat-accessibility.e2e.ts.
 
 const input = (page: Page) =>
   page.getByRole("textbox", { name: "Your question" });
@@ -25,16 +25,6 @@ const botCheckFailed =
   "We couldn't verify your request. Reload the page and try again.";
 // The server's answer when no document covers the question, as here.
 const notFound = "I couldn't find this in the help documents.";
-
-for (const state of chatStates) {
-  test(`the state "${state}" has no serious accessibility problem`, async ({
-    page,
-  }) => {
-    await holdChatState(page, state);
-
-    await expectNoSeriousViolations(page);
-  });
-}
 
 test("a limit disables the input and the suggestions", async ({ page }) => {
   await holdChatState(page, "limit reached");
