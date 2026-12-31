@@ -9,6 +9,7 @@ import {
 } from "@/shared/config";
 
 import { fakeAdminEnv } from "./support/admin-env";
+import { fakeTurnstileEnv } from "./support/turnstile-env";
 
 const schema = z.object({
   EXAMPLE_URL: z.url(),
@@ -86,7 +87,10 @@ describe("configuration groups", () => {
   // The other runtime groups, so that only the database one can fail.
   beforeEach(() => {
     vi.stubEnv("AI_PROVIDER", "fake");
-    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+    for (const [name, value] of Object.entries({
+      ...fakeAdminEnv,
+      ...fakeTurnstileEnv,
+    })) {
       vi.stubEnv(name, value);
     }
   });

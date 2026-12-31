@@ -6,6 +6,7 @@ import { parseEnv } from "@/shared/config";
 import { retrievalSchema } from "@/shared/config/retrieval";
 
 import { fakeAdminEnv } from "./support/admin-env";
+import { fakeTurnstileEnv } from "./support/turnstile-env";
 
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -70,7 +71,10 @@ describe("at server start", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "postgres://user:password@127.0.0.1:5432/app");
     vi.stubEnv("AI_PROVIDER", "fake");
-    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+    for (const [name, value] of Object.entries({
+      ...fakeAdminEnv,
+      ...fakeTurnstileEnv,
+    })) {
       vi.stubEnv(name, value);
     }
   });

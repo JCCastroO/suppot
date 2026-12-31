@@ -4,9 +4,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { signInAdminEnv } from "./tests/support/admin-env";
 import { emptyVariables } from "./tests/support/e2e-env";
+import { testTurnstileEnv } from "./tests/support/turnstile-env";
 
 // The tests need no real secret, OpenAI call or .env.local (ADR 0015), but they
-// need Docker, for a database of their own (ADR 0019).
+// need Docker, for a database of their own (ADR 0019), and Cloudflare, which
+// checks the dummy token with the public test secret (ADR 0024).
 
 // Not the port of `npm run dev`.
 const port = 3100;
@@ -44,7 +46,12 @@ export default defineConfig({
         timeout: 180_000,
         // Shows the build errors and the server logs.
         stdout: "pipe",
-        env: { ...emptied, AI_PROVIDER: "fake", ...signInAdminEnv },
+        env: {
+          ...emptied,
+          AI_PROVIDER: "fake",
+          ...signInAdminEnv,
+          ...testTurnstileEnv,
+        },
       },
     },
   ],
