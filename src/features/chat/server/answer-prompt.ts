@@ -4,7 +4,7 @@
 import type { RetrievedChunk } from "@/features/knowledge";
 import type { AnswerInput, ChatMessage } from "@/shared/ai";
 
-import { markers } from "./citation-marker";
+import { markers } from "../citation-marker";
 import { noAnswer } from "./no-answer";
 
 /** Change it with every change to what the model is sent. */

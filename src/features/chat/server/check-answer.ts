@@ -2,7 +2,7 @@
 
 import type { RetrievedChunk } from "@/features/knowledge";
 
-import { markers, unfinishedMarker } from "./citation-marker";
+import { markers, unfinishedMarker } from "../citation-marker";
 import { isNoAnswer } from "./no-answer";
 
 /** A cited excerpt, as it is sent and saved. */
