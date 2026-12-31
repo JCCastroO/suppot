@@ -30,7 +30,7 @@ Local development uses PostgreSQL with pgvector in Docker (`compose.yaml`).
 3. Apply the migrations: `npm run db:migrate`. It connects with
    `DATABASE_URL_DIRECT`.
 4. Before starting the app, set the two variables of
-   [Admin access](#admin-access).
+   [Admin access](#admin-access) and the one of [Bot check](#bot-check).
 
 `docker compose down` stops the database and keeps its data.
 `docker compose down -v` also deletes the data.
@@ -162,6 +162,34 @@ port of `Origin` are those of the request: `X-Forwarded-Host`, or `Host` without
 it ([ADR 0017](docs/adr/0017-admin-route-protection.md)). Every response gets
 `Cache-Control: no-store`.
 
+## Bot check
+
+The first message of a conversation must pass a Cloudflare Turnstile check, which
+the server verifies with Cloudflare
+([ADR 0024](docs/adr/0024-turnstile-bot-check.md)). It needs one more variable.
+**An `.env.local` from before it needs `TURNSTILE_SECRET_KEY`, or the server
+answers every request with 500.** `npm run build` and the `ingest`, `search` and
+`ai:check` commands do not need it, and no value turns the check off.
+
+For local work, use Cloudflare's public test secret that always passes:
+
+```bash
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+```
+
+It accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX`. Until the chat page has
+the widget, send it yourself as `turnstileToken` with the first message:
+
+```bash
+curl -N http://localhost:3000/api/messages \
+  -H "content-type: application/json" \
+  -d '{"question":"Can I return shoes?","turnstileToken":"XXXX.DUMMY.TOKEN.XXXX"}'
+```
+
+A follow-up, with a `conversationId`, needs no token. The call to Cloudflare
+needs a network connection, also with the test secret. The server logs a warning
+when a test secret is in use: with one, the check stops no bot.
+
 ## Documents page
 
 `/admin/documents` uploads, lists and deletes help documents. The list is newest
@@ -239,11 +267,14 @@ already uses the port. **It needs Docker**: each run starts its own PostgreSQL
 with pgvector, applies the migrations and removes it afterwards
 ([ADR 0019](docs/adr/0019-database-for-end-to-end-tests.md)). It never uses the
 development database, or the `DATABASE_URL` of the shell or of `.env.local`.
+**It needs Cloudflare to be reachable**, to check the first message of each
+conversation.
 
 It needs no key or `.env.local`: the variables of `.env.example` are emptied,
 except `DATABASE_URL`, which points to that container, and the AI provider is the
 fake. The admin password hash and the session secret are fake values; the tests
-sign in with the password of that fake hash.
+sign in with the password of that fake hash. The Turnstile secret is Cloudflare's
+public test secret, and the tests send the dummy token.
 
 ## Branch protection
 
