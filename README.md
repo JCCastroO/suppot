@@ -254,6 +254,26 @@ database**, because vectors of the two providers are not comparable. For the loc
 database, `docker compose down -v` deletes all its data; then run
 `npm run db:up`, `npm run db:migrate` and the imports.
 
+## Evaluation
+
+`npm run eval` asks the 20 questions of `scripts/evaluation/questions.json`
+through the production code, and prints the outcome of each and a summary, never
+the text of a question, an answer or a document
+([ADR 0026](docs/adr/0026-running-the-evaluation-through-the-chat-feature.md)).
+**Each run pays for its calls**, unless `AI_PROVIDER` is `fake`, so it runs only
+on demand. It is not part of the tests or of CI. It saves no report yet.
+
+It starts only when:
+
+- the host of `DATABASE_URL` is `localhost`, `127.0.0.1` or `::1`, and the URL
+  has no `host` parameter;
+- the database holds the four demo documents and no other, each once and ready,
+  imported with the same `AI_PROVIDER`.
+
+Its questions count toward the monthly cost cap of that database, with no bot
+check and no daily limit. At the cap the run stops as incomplete. It exits with
+a non-zero code unless every question was answered or refused.
+
 ## Tests
 
 - `npx vitest run` runs all tests. It needs Docker, because the integration
