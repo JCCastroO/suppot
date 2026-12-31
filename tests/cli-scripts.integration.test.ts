@@ -286,8 +286,12 @@ describe("npm run ingest", { timeout: 60_000 }, () => {
 });
 
 describe("npm run search", { timeout: 60_000 }, () => {
-  it("needs neither ADMIN_PASSWORD_HASH nor SESSION_SECRET, as ingest", () => {
-    const variables = { DATABASE_URL: database.url, AI_PROVIDER: "fake" };
+  it("needs no admin variable and no TURNSTILE_SECRET_KEY, as ingest", () => {
+    const variables = {
+      DATABASE_URL: database.url,
+      AI_PROVIDER: "fake",
+      TURNSTILE_SECRET_KEY: "",
+    };
 
     const ingested = run("ingest", [demo(names[0])], { variables });
     const searched = run("search", ["refunds"], { variables });

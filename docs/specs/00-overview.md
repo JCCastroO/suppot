@@ -77,7 +77,7 @@ Keep TypeScript on 5.x: `eslint-config-next` 16.5.3 does not accept TypeScript 7
 | `VISITOR_DAILY_LIMIT` | no | 09 | Default 20 |
 | `IP_DAILY_LIMIT` | no | 09 | Default 60 |
 | `MONTHLY_COST_CAP_USD` | no | 09 | Default 3 |
-| `TURNSTILE_SITE_KEY` | no | 09 | Bot check, browser side |
+| `TURNSTILE_SITE_KEY` | no | 10 | Bot check, browser side |
 | `TURNSTILE_SECRET_KEY` | yes | 09 | Bot check, server side |
 
 ## Definition of done

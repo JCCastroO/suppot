@@ -85,7 +85,7 @@ function streamAnswer(
 export async function postMessage(request: Request): Promise<Response> {
   const read = await readQuestion(request);
   if (!read.ok) return errorResponse(read.error);
-  const { question, conversationId } = read.value;
+  const { question, conversationId, turnstileToken } = read.value;
 
   let visitorId = await readVisitorId();
   if (visitorId === undefined) {
@@ -95,9 +95,14 @@ export async function postMessage(request: Request): Promise<Response> {
   }
 
   // Always a visitor, whatever the request holds: only a script may skip the
-  // daily limits.
+  // bot check and the daily limits.
   const opened = await openAnswer({
-    asker: { kind: "visitor", visitorId, ip: clientIp(request.headers) },
+    asker: {
+      kind: "visitor",
+      visitorId,
+      ip: clientIp(request.headers),
+      turnstileToken,
+    },
     question,
     conversationId,
   });

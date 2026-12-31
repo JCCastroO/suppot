@@ -12,6 +12,7 @@ import {
   describe,
   expect,
   it,
+  type MockInstance,
   vi,
 } from "vitest";
 
@@ -36,6 +37,7 @@ import { fakeAdminEnv } from "./support/admin-env";
 import { appFolder, publicRoutes } from "./support/app-routes";
 import { createTestDatabase } from "./support/database";
 import { closePool } from "./support/pool";
+import { dummyTurnstileToken, fakeTurnstileEnv } from "./support/turnstile-env";
 
 // `POST /api/messages` with its route, on a real database, with the fake
 // provider.
@@ -63,6 +65,9 @@ vi.mock("@/shared/ai", async (importOriginal) => ({
 }));
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
+
+/** In place of Cloudflare, which no test calls. */
+let siteverify: MockInstance<typeof fetch>;
 
 /** The calls of the provider, by name. */
 let providerCalls: string[] = [];
@@ -111,6 +116,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.stubEnv("DATABASE_URL", database.url);
   vi.stubEnv("SESSION_SECRET", fakeAdminEnv.SESSION_SECRET);
+  vi.stubEnv("TURNSTILE_SECRET_KEY", fakeTurnstileEnv.TURNSTILE_SECRET_KEY);
   // Empty counts as unset, so that the defaults apply.
   vi.stubEnv("RETRIEVAL_TOP_K", "");
   vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
@@ -126,6 +132,9 @@ beforeEach(async () => {
   cookiesSet.length = 0;
   providerCalls = [];
   useProvider();
+  siteverify = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => Response.json({ success: true }));
 
   const [{ id: documentId }] = await getDb()
     .insert(documents)
@@ -166,12 +175,19 @@ const endings = () =>
     return Promise.resolve(task());
   });
 
+/** A new conversation gets a token, unless the body says other. */
+const withToken = (body: object) =>
+  "conversationId" in body && body.conversationId !== undefined
+    ? body
+    : { turnstileToken: dummyTurnstileToken, ...body };
+
 function post(
   body: unknown,
   headers: Record<string, string> = {},
   signal?: AbortSignal,
 ) {
-  const text = typeof body === "string" ? body : JSON.stringify(body);
+  const text =
+    typeof body === "string" ? body : JSON.stringify(withToken(body as object));
   return POST(
     new Request("http://localhost/api/messages", {
       method: "POST",
@@ -825,6 +841,128 @@ describe("the monthly cap", () => {
     await expectRefused({ question }, 503, demoPaused, {
       "x-forwarded-for": "192.0.2.23",
     });
+  });
+});
+
+const botCheckFailed = {
+  code: "BOT_CHECK_FAILED",
+  message: "We couldn't verify your request. Reload the page and try again.",
+};
+
+describe("the bot check", () => {
+  const sentTokens = () =>
+    siteverify.mock.calls.map(([, init]) =>
+      (init!.body as URLSearchParams).get("response"),
+    );
+
+  const refusedBy = (code: string) =>
+    siteverify.mockImplementation(async () =>
+      Response.json({ success: false, "error-codes": [code] }),
+    );
+
+  it("asks siteverify once for each first message", async () => {
+    await expectStream(await post({ question }));
+    await expectStream(await post({ question }));
+
+    expect(sentTokens()).toEqual([dummyTurnstileToken, dummyTurnstileToken]);
+  });
+
+  it.each([
+    ["a forged token", "invalid-input-response"],
+    ["an expired or used token", "timeout-or-duplicate"],
+  ])("gives 400 and changes nothing for %s", async (_, code) => {
+    refusedBy(code);
+
+    await expectRefused({ question }, 400, botCheckFailed);
+    expect(siteverify).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["no token", undefined],
+    ["an empty token", ""],
+    ["a token of 2,049 characters", "a".repeat(2049)],
+  ])("gives 400 without a call for %s", async (_, turnstileToken) => {
+    await expectRefused({ question, turnstileToken }, 400, botCheckFailed);
+    expect(siteverify).not.toHaveBeenCalled();
+  });
+
+  it("gives 400 when Cloudflare cannot be reached", async () => {
+    siteverify.mockRejectedValue(new TypeError("fetch failed"));
+
+    await expectRefused({ question }, 400, botCheckFailed);
+  });
+
+  it("takes a token of 2,048 characters", async () => {
+    await expectStream(
+      await post({ question, turnstileToken: "a".repeat(2048) }),
+    );
+  });
+
+  it("gives 400 INVALID_INPUT for a token that is not text", async () => {
+    const response = await post({ question, turnstileToken: 1 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(siteverify).not.toHaveBeenCalled();
+  });
+
+  it("is not made for a follow-up, with or without a token", async () => {
+    const conversationId = await startedConversation();
+    siteverify.mockClear();
+
+    await expectStream(await post({ question, conversationId }));
+    await expectStream(
+      await post({ question, conversationId, turnstileToken: "nonsense" }),
+    );
+
+    expect(siteverify).not.toHaveBeenCalled();
+  });
+
+  it("is not made for the conversation of another visitor", async () => {
+    const conversationId = await startedConversation();
+    jar.clear();
+    siteverify.mockClear();
+
+    const response = await post({
+      question,
+      conversationId,
+      turnstileToken: dummyTurnstileToken,
+    });
+
+    expect(response.status).toBe(404);
+    expect(siteverify).not.toHaveBeenCalled();
+  });
+
+  it("is made whatever the request says about who asks", async () => {
+    const response = await post({
+      question,
+      turnstileToken: undefined,
+      kind: "evaluation",
+      asker: { kind: "evaluation", visitorId: randomUUID() },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: botCheckFailed });
+  });
+
+  it("writes no secret and no token to the log", async () => {
+    const output = captureOutput();
+    const turnstileToken = "a-token-that-must-not-be-logged";
+
+    await expectStream(await post({ question, turnstileToken }));
+    await Promise.all(endings());
+    refusedBy("invalid-input-secret");
+    expect((await post({ question, turnstileToken })).status).toBe(400);
+
+    expect(output.lines().map((line) => line.msg)).toContain(
+      "The bot check failed",
+    );
+    expect(output.text()).not.toContain(turnstileToken);
+    expect(output.text()).not.toContain(
+      fakeTurnstileEnv.TURNSTILE_SECRET_KEY,
+    );
   });
 });
 

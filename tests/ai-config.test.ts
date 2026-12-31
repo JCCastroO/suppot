@@ -7,6 +7,7 @@ import { ConfigError, parseEnv } from "@/shared/config";
 import { aiSchema } from "@/shared/config/ai";
 
 import { fakeAdminEnv } from "./support/admin-env";
+import { fakeTurnstileEnv } from "./support/turnstile-env";
 
 const parse = (env: Record<string, string>) => parseEnv(aiSchema, env);
 
@@ -112,7 +113,10 @@ describe("at server start", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "postgres://user:password@127.0.0.1:5432/app");
     for (const name of Object.keys(aiSchema.shape)) vi.stubEnv(name, "");
-    for (const [name, value] of Object.entries(fakeAdminEnv)) {
+    for (const [name, value] of Object.entries({
+      ...fakeAdminEnv,
+      ...fakeTurnstileEnv,
+    })) {
       vi.stubEnv(name, value);
     }
   });

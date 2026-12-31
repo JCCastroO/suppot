@@ -5,6 +5,7 @@ import {
   resetDatabase,
   setGlobalCost,
 } from "../support/e2e-database";
+import { dummyTurnstileToken } from "../support/turnstile-env";
 
 // A limit on the built server (spec 09): the question is refused before the
 // stream starts.
@@ -20,7 +21,10 @@ test("a question at the monthly cap gets 503", async ({ request }) => {
     await setGlobalCost(today, 3_000_000);
 
     const response = await request.post("/api/messages", {
-      data: { question: "Do secret refunds take five days?" },
+      data: {
+        question: "Do secret refunds take five days?",
+        turnstileToken: dummyTurnstileToken,
+      },
     });
 
     expect(response.status()).toBe(503);

@@ -8,6 +8,7 @@ import { adminPasswordSchema } from "@/shared/config/admin-password";
 import { sessionSchema } from "@/shared/config/session";
 
 import { fakeAdminEnv } from "./support/admin-env";
+import { fakeTurnstileEnv } from "./support/turnstile-env";
 import { loadedByNext } from "./support/next-env";
 
 const { ADMIN_PASSWORD_HASH: hash, SESSION_SECRET: secret } = fakeAdminEnv;
@@ -138,6 +139,10 @@ describe("at server start", () => {
     vi.stubEnv("RETRIEVAL_TOP_K", "");
     vi.stubEnv("ADMIN_PASSWORD_HASH", hash);
     vi.stubEnv("SESSION_SECRET", secret);
+    vi.stubEnv(
+      "TURNSTILE_SECRET_KEY",
+      fakeTurnstileEnv.TURNSTILE_SECRET_KEY,
+    );
   });
 
   afterEach(() => vi.unstubAllEnvs());

@@ -6,6 +6,7 @@ import { getRequestId } from "./request-context";
 // A feature that needs a new error code adds it here, with its status.
 const statusByCode = {
   INVALID_INPUT: 400,
+  BOT_CHECK_FAILED: 400,
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,

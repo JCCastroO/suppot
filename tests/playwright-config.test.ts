@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import packageJson from "../package.json";
 import config from "../playwright.config";
 import { signInAdminEnv } from "./support/admin-env";
+import { testTurnstileEnv } from "./support/turnstile-env";
 import { emptyVariables } from "./support/e2e-env";
 
 // The harness of the end-to-end tests (ADR 0015, ADR 0019). `npm run test:e2e`
@@ -80,6 +81,7 @@ describe("the end-to-end harness", () => {
       ),
       AI_PROVIDER: "fake",
       ...signInAdminEnv,
+      ...testTurnstileEnv,
     });
     // Also not empty: it would replace the value of the global setup.
     expect(server.env).not.toHaveProperty("DATABASE_URL");

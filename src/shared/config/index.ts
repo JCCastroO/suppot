@@ -7,6 +7,7 @@ import { databaseUrlSchema } from "./database";
 import { parseEnv } from "./env";
 import { retrievalSchema } from "./retrieval";
 import { sessionSchema } from "./session";
+import { turnstileSchema } from "./turnstile";
 import { usageSchema } from "./usage";
 
 export { ConfigError, parseEnv } from "./env";
@@ -24,6 +25,7 @@ export const getRetrievalConfig = configGroup(retrievalSchema);
 export const getAdminPasswordConfig = configGroup(adminPasswordSchema);
 export const getSessionConfig = configGroup(sessionSchema);
 export const getUsageConfig = configGroup(usageSchema);
+export const getTurnstileConfig = configGroup(turnstileSchema);
 
 // The groups the running server needs. Add each new getter here, except those
 // that only a script uses.
@@ -34,6 +36,7 @@ const runtimeGroups: (() => unknown)[] = [
   getAdminPasswordConfig,
   getSessionConfig,
   getUsageConfig,
+  getTurnstileConfig,
 ];
 
 export function validateConfig(groups = runtimeGroups): void {

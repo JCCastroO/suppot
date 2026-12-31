@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "pg";
 
 import { resetDatabase } from "../support/e2e-database";
+import { dummyTurnstileToken } from "../support/turnstile-env";
 
 // A real disconnect on the built server (spec 08, requirement 12). A lock on
 // the chunks holds the search, so that the visitor leaves while it runs.
@@ -15,7 +16,10 @@ const question = "Do secret refunds take five days?";
  * socket.
  */
 function ask(baseURL: string): Promise<() => void> {
-  const body = JSON.stringify({ question });
+  const body = JSON.stringify({
+    question,
+    turnstileToken: dummyTurnstileToken,
+  });
 
   return new Promise((resolve, reject) => {
     const asked = request(
