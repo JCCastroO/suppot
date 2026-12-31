@@ -436,7 +436,7 @@ describe("the stop button", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(stopButton()).toBeNull();
-    expect(answer()).toBe("");
+    expect(answer()).toBe("StoppedTry again");
     expect(document.activeElement).toBe(input());
   });
 
@@ -450,7 +450,7 @@ describe("the stop button", () => {
     await settle();
 
     expect(signal.aborted).toBe(true);
-    expect(answer()).toBe("Worn");
+    expect(answer()).toBe("WornStoppedTry again");
     expect(stopButton()).toBeNull();
     expect(document.activeElement).toBe(input());
   });
@@ -544,5 +544,279 @@ describe("a not_found answer", () => {
     await sendBlocks(startBlock, done("Yes."));
 
     expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+const retryButton = () => screen.queryByRole("button", { name: "Try again" });
+const retry = async () => {
+  fireEvent.click(retryButton()!);
+  await settle();
+};
+/** The next request is refused before the stream, as the server does. */
+const refuseNext = (code: string, message: string, status: number) =>
+  fetchMock.mockImplementationOnce(async () =>
+    Response.json({ error: { code, message } }, { status }),
+  );
+const errorBlock = (code: string, message: string, retryable: boolean) =>
+  block("error", { code, message, retryable });
+const closeStream = async () => {
+  stream.close();
+  await settle();
+};
+const suggestionButtons = () =>
+  suggestions.map((name) =>
+    screen.getByRole<HTMLButtonElement>("button", { name }),
+  );
+
+describe.each([
+  [
+    "VISITOR_LIMIT",
+    429,
+    "You've reached today's question limit. Come back tomorrow.",
+  ],
+  [
+    "DEMO_PAUSED",
+    503,
+    "The demo has reached its monthly budget. It will be back next month.",
+  ],
+])("a refusal by %s", (code, status, message) => {
+  it("disables the input, the button and the suggestions, with the reason", async () => {
+    await mount();
+    refuseNext(code, message, status);
+
+    await ask();
+
+    expect(screen.getByText(message)).toBeDefined();
+    expect(input().disabled).toBe(true);
+    const described = input().getAttribute("aria-describedby")!;
+    expect(document.getElementById(described)!.textContent).toBe(message);
+    expect(sendButton().disabled).toBe(true);
+    for (const button of suggestionButtons()) {
+      expect(button.disabled).toBe(true);
+    }
+    expect(sentQuestions()).toEqual(["Hello?"]);
+    expect(retryButton()).toBeNull();
+  });
+
+  it("takes the retry of an earlier answer away", async () => {
+    await mount();
+    await ask("First?");
+    await sendBlocks(startBlock, done("Yes."));
+    refuseNext(code, message, status);
+    await ask("Second?");
+
+    expect(input().disabled).toBe(true);
+    expect(retryButton()).toBeNull();
+  });
+});
+
+describe("a lost connection", () => {
+  const mark = "Connection lost. This answer is incomplete.";
+
+  it.each([
+    ["with the partial text", [startBlock, delta("Worn")], "Worn"],
+    ["without any text", [startBlock], ""],
+  ])("is marked and offers a retry %s", async (_, blocks, text) => {
+    await mount();
+    await ask();
+    await sendBlocks(...blocks);
+
+    await closeStream();
+
+    expect(answer()).toBe(`${text}${mark}Try again`);
+    await retry();
+    expect(sentBodies()[1]).toEqual({ question: "Hello?", conversationId });
+    expect(answer()).toBe(searching);
+    expect(document.activeElement).toBe(input());
+  });
+});
+
+describe("an error that can be retried", () => {
+  const message = "We couldn't answer right now. Try again.";
+
+  it.each([
+    [
+      "an error event",
+      async () => {
+        await ask();
+        await sendBlocks(
+          startBlock,
+          delta("Worn"),
+          errorBlock("ANSWER_FAILED", message, true),
+        );
+      },
+      message,
+    ],
+    [
+      "an error before the stream",
+      async () => {
+        refuseNext("INTERNAL_ERROR", "Something went wrong. Try again.", 500);
+        await ask();
+      },
+      "Something went wrong. Try again.",
+    ],
+    [
+      "a response that is not the app's",
+      async () => {
+        fetchMock.mockImplementationOnce(
+          async () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
+        );
+        await ask();
+      },
+      "Something went wrong. Try again.",
+    ],
+  ])("keeps the question after %s", async (_, fail, shown) => {
+    await mount();
+
+    await fail();
+
+    expect(sentQuestions()).toEqual(["Hello?"]);
+    expect(answer()).toBe(`${shown}Try again`);
+    await retry();
+    // Without a conversation there is a new token.
+    if (widgets.length > 1) await passBotCheck();
+    expect(sentBodies().map(({ question }) => question)).toEqual([
+      "Hello?",
+      "Hello?",
+    ]);
+    expect(sentQuestions()).toEqual(["Hello?"]);
+  });
+
+  it("offers it only under the latest answer", async () => {
+    await mount();
+    await ask("First?");
+    await sendBlocks(startBlock, errorBlock("ANSWER_FAILED", message, true));
+    await ask("Second?");
+
+    expect(answer(0)).toBe(message);
+    expect(retryButton()).toBeNull();
+  });
+});
+
+describe("a service that is not available", () => {
+  const message = "The assistant is not available right now.";
+
+  it.each([
+    [
+      "an error event",
+      async () => {
+        await ask();
+        await sendBlocks(
+          startBlock,
+          errorBlock("SERVICE_UNAVAILABLE", message, false),
+        );
+      },
+    ],
+    [
+      "a refusal before the stream",
+      async () => {
+        refuseNext("SERVICE_UNAVAILABLE", message, 503);
+        await ask();
+      },
+    ],
+  ])("shows its message without retry after %s", async (_, fail) => {
+    await mount();
+
+    await fail();
+
+    expect(answer()).toBe(message);
+    expect(retryButton()).toBeNull();
+    expect(input().disabled).toBe(false);
+    type("Another?");
+    expect(sendButton().disabled).toBe(false);
+  });
+});
+
+describe("a failed bot check", () => {
+  const message =
+    "We couldn't verify your request. Reload the page and try again.";
+
+  async function expectRetryWithTheQuestion() {
+    expect(sentQuestions()).toEqual(["Hello?"]);
+    expect(answer()).toBe(`${message}Try again`);
+  }
+
+  it("by the server shows the message and retries with a new token", async () => {
+    await mount();
+    refuseNext("BOT_CHECK_FAILED", message, 400);
+
+    await ask();
+
+    await expectRetryWithTheQuestion();
+    await retry();
+    await passBotCheck();
+    expect(widgets).toHaveLength(2);
+    expect(sentBodies()[1]).toEqual({
+      question: "Hello?",
+      turnstileToken: token,
+    });
+  });
+
+  it("by a blocked script shows the message with retry", async () => {
+    const turnstile = window.turnstile;
+    vi.stubGlobal("turnstile", undefined);
+    const block = async () => {
+      const script = document.head.querySelector("script")!;
+      fireEvent.error(script);
+      await settle();
+    };
+    await mount();
+    type("Hello?");
+    await press();
+
+    await block();
+
+    await expectRetryWithTheQuestion();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // The script arrives this time.
+    await retry();
+    vi.stubGlobal("turnstile", turnstile);
+    fireEvent.load(document.head.querySelector("script")!);
+    await settle();
+    await passBotCheck();
+    expect(sentBodies()).toEqual([
+      { question: "Hello?", turnstileToken: token },
+    ]);
+  });
+});
+
+describe("an expired conversation", () => {
+  it("says so, and a retry gets an answer in a new one", async () => {
+    await mount();
+    await ask("First?");
+    await sendBlocks(startBlock, done("Yes."));
+    refuseNext("NOT_FOUND", "The conversation was not found.", 404);
+
+    await ask("Second?");
+
+    expect(answer(1)).toBe(
+      "This conversation has expired. Try again to start a new one.Try again",
+    );
+    await retry();
+    await passBotCheck();
+    expect(sentBodies()[2]).toEqual({
+      question: "Second?",
+      turnstileToken: token,
+    });
+    await sendBlocks(startBlock, done("Still yes."));
+    expect(answer(1)).toBe("Still yes.");
+  });
+});
+
+describe("a stopped answer", () => {
+  it("keeps its partial text, marked, with a retry", async () => {
+    await mount();
+    await ask();
+    await sendBlocks(startBlock, delta("Worn"));
+
+    fireEvent.click(stopButton()!);
+    await settle();
+
+    expect(answer()).toBe("WornStoppedTry again");
+    await retry();
+    expect(sentBodies()[1]).toEqual({ question: "Hello?", conversationId });
+    await sendBlocks(startBlock, done("Worn shoes stay."));
+    expect(answer()).toBe("Worn shoes stay.");
   });
 });

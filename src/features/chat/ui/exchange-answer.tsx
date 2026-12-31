@@ -1,5 +1,5 @@
 // The answer to one question, by the state of its exchange (spec 10, "States").
-// The text of a failure and of a limit is not shown yet.
+// The reason of a limit is not here: it belongs to the whole chat.
 
 import type { ChatSource } from "../chat-events";
 import { AnswerText } from "./answer-text";
@@ -9,9 +9,21 @@ import { chatTexts } from "./chat-texts";
 type Props = {
   exchange: Exchange;
   onSelectSource: (source: ChatSource) => void;
+  /** Set only for an exchange that offers a retry. */
+  onRetry?: () => void;
 };
 
-export function ExchangeAnswer({ exchange, onSelectSource }: Props) {
+export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
+  const retryButton = onRetry && (
+    <button
+      type="button"
+      onClick={onRetry}
+      className="self-start rounded border border-zinc-500 px-3 py-2"
+    >
+      {chatTexts.retry}
+    </button>
+  );
+
   switch (exchange.status) {
     case "searching":
       return <p>{chatTexts.searching}</p>;
@@ -19,10 +31,23 @@ export function ExchangeAnswer({ exchange, onSelectSource }: Props) {
       return <p>{chatTexts.slowStart}</p>;
     case "streaming":
     case "answered":
+      return (
+        <AnswerText answer={exchange} onSelectSource={onSelectSource} />
+      );
     case "stopped":
     case "connection-lost":
       return (
-        <AnswerText answer={exchange} onSelectSource={onSelectSource} />
+        <>
+          {exchange.text !== "" && (
+            <AnswerText answer={exchange} onSelectSource={onSelectSource} />
+          )}
+          <p className="italic">
+            {exchange.status === "stopped"
+              ? chatTexts.stopped
+              : chatTexts.connectionLost}
+          </p>
+          {retryButton}
+        </>
       );
     // Calm, and not an alert (spec 10, requirement 4).
     case "not_found":
@@ -39,6 +64,16 @@ export function ExchangeAnswer({ exchange, onSelectSource }: Props) {
       );
     case "failed":
     case "expired":
+      return (
+        <>
+          <p>
+            {exchange.status === "failed"
+              ? exchange.message
+              : chatTexts.conversationExpired}
+          </p>
+          {retryButton}
+        </>
+      );
     case "limit-reached":
       return null;
   }
