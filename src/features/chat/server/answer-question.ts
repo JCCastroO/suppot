@@ -19,6 +19,7 @@ import { getRetrievalConfig } from "@/shared/config";
 import { logger } from "@/shared/lib/logger";
 import { err, ok, type Result } from "@/shared/lib/result";
 
+import type { ChatEvent, StreamErrorCode } from "../chat-events";
 import {
   buildAnswerPrompt,
   historyLimit,
@@ -29,7 +30,6 @@ import {
   checkAnswer,
   notFoundAnswer,
   type CheckedAnswer,
-  type Source,
 } from "./check-answer";
 import {
   addQuestion,
@@ -60,9 +60,10 @@ const streamErrors = {
     message: "Something went wrong. Try again.",
     retryable: true,
   },
-} as const;
-
-export type StreamErrorCode = keyof typeof streamErrors;
+} as const satisfies Record<
+  StreamErrorCode,
+  { message: string; retryable: boolean }
+>;
 
 const streamCodeOf: Record<AiErrorCode, StreamErrorCode> = {
   RATE_LIMITED: "ANSWER_FAILED",
@@ -71,27 +72,6 @@ const streamCodeOf: Record<AiErrorCode, StreamErrorCode> = {
   QUOTA_EXHAUSTED: "SERVICE_UNAVAILABLE",
   INVALID_REQUEST: "SERVICE_UNAVAILABLE",
 };
-
-export type ChatSource = Pick<
-  Source,
-  "citationNumber" | "documentName" | "page" | "excerpt"
->;
-
-/** Any number of `delta`, then one `done` or one `error`. */
-export type ChatEvent =
-  | { type: "delta"; text: string }
-  | {
-      type: "done";
-      outcome: CheckedAnswer["outcome"];
-      content: string;
-      sources: ChatSource[];
-    }
-  | {
-      type: "error";
-      code: StreamErrorCode;
-      message: string;
-      retryable: boolean;
-    };
 
 export type OpenedAnswer = {
   conversationId: string;

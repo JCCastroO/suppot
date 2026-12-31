@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "@/shared/lib/logger";
 
+import { maxQuestionLength } from "../question-limits";
 import { readQuestion } from "./read-question";
 
 const eightKilobytes = 8192;
@@ -112,6 +113,13 @@ describe("the question", () => {
 
   it.each([1, 500])("can have %i characters", async (length) => {
     expect(await questionOf("a".repeat(length))).toHaveLength(length);
+  });
+
+  it("has the limit that the browser also uses", async () => {
+    const longest = "a".repeat(maxQuestionLength);
+
+    expect(await questionOf(longest)).toBe(longest);
+    expect(await questionOf(`${longest}a`)).toBe("INVALID_INPUT");
   });
 
   it("cannot have 501 characters", async () => {

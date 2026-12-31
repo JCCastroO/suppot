@@ -3,12 +3,12 @@
 import { maxChunkTokens } from "@/features/knowledge";
 import type { CostEstimate } from "@/features/usage";
 
+import { maxQuestionLength } from "../question-limits";
 import {
   buildAnswerPrompt,
   historyLimit,
   maxOutputTokens,
 } from "./answer-prompt";
-import { maxQuestionLength } from "./read-question";
 
 /** For what the API adds around the messages. */
 const framingTokens = 200;
