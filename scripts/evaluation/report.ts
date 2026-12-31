@@ -32,7 +32,7 @@ const table = (head: string[], rows: (string | number)[][]) =>
 const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
-function counted({ count, total, errors, notAsked }: Count): string {
+export function counted({ count, total, errors, notAsked }: Count): string {
   const apart = [
     ...(errors > 0 ? [plural(errors, "error")] : []),
     ...(notAsked > 0 ? [`${notAsked} not asked`] : []),
@@ -41,8 +41,8 @@ function counted({ count, total, errors, notAsked }: Count): string {
   return `${count} of ${total}${apart.length > 0 ? ` (${apart.join(", ")})` : ""}`;
 }
 
-const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(6)}`;
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+export const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(6)}`;
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const score = (similarity: number) => similarity.toFixed(4);
 const yesNo = (value: boolean) => (value ? "yes" : "no");
 
