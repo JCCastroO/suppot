@@ -13,11 +13,15 @@ export const chatTexts = {
   ],
   questionLabel: "Your question",
   send: "Send",
+  stop: "Stop",
   questionTooLong:
     "Your question is too long to send. Use 500 characters or fewer.",
   characterCount: (length: number, limit: number) => `${length} / ${limit}`,
   searching: "Searching the documents...",
   slowStart: "Waking up the demo. This can take a few seconds.",
+  /** Under a `not_found` answer. The address is fictional. */
+  supportPrompt: "You can ask our support team:",
+  supportEmail: "support@northwind-outfitters.example",
   stopped: "Stopped",
   connectionLost: "Connection lost. This answer is incomplete.",
   conversationExpired:
