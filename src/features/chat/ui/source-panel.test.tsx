@@ -127,7 +127,9 @@ describe("the source panel", () => {
     await open();
 
     expect(dialog().classList).toContain("open:flex");
-    expect(dialog().classList).toContain("h-dvh");
+    // A height of its own, as a sheet and at the right edge.
+    expect(dialog().classList).toContain("h-[max(71dvh,min(30rem,100dvh))]");
+    expect(dialog().classList).toContain("lg:h-dvh");
     expect(excerpt().classList).toContain("overflow-y-auto");
     expect(excerpt().classList).toContain("min-h-0");
     expect(excerpt().tabIndex).toBe(0);

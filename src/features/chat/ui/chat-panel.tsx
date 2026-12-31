@@ -26,6 +26,25 @@ import { SourcePanel } from "./source-panel";
 import { useChat } from "./use-chat";
 import { useTurnstile } from "./use-turnstile";
 
+/**
+ * Tells globals.css how tall the composer is, which differs by state and width,
+ * so that what takes the focus is scrolled clear of it.
+ */
+function measureComposer(composer: HTMLDivElement) {
+  // jsdom has none, and lays nothing out either.
+  if (typeof ResizeObserver === "undefined") return;
+
+  const { style } = document.documentElement;
+  const observer = new ResizeObserver(() =>
+    style.setProperty("--composer-height", `${composer.offsetHeight}px`),
+  );
+  observer.observe(composer, { box: "border-box" });
+  return () => {
+    observer.disconnect();
+    style.removeProperty("--composer-height");
+  };
+}
+
 /** The site key of the bot check, read by the server at run time (ADR 0025). */
 export function ChatPanel({ siteKey }: { siteKey: string }) {
   const { containerRef, getToken } = useTurnstile(siteKey);
@@ -118,7 +137,7 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
       <Announcer state={state} active={!source} />
       <FollowNewText text={state.exchanges} />
       <div
-        className={`flex flex-1 flex-col gap-9 px-5 lg:px-18 ${empty ? "pt-5 lg:pt-10" : "py-8 lg:pt-14"}`}
+        className={`flex flex-1 flex-col gap-5 px-4 lg:gap-9 lg:px-18 ${empty ? "pt-4 lg:pt-10" : "py-5 lg:pt-14 lg:pb-8"}`}
       >
         {!empty && (
           <ul className="flex max-w-[760px] flex-col gap-10">
@@ -126,9 +145,9 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
               // Exchanges are only added at the end.
               <li
                 key={index}
-                className="flex flex-col gap-4 text-lg leading-[1.6] wrap-anywhere"
+                className="flex flex-col gap-4 text-base leading-[1.6] wrap-anywhere lg:text-lg lg:leading-[1.6]"
               >
-                <p className="text-[26px] leading-tight font-semibold tracking-[-0.01em] whitespace-pre-wrap">
+                <p className="text-xl leading-tight font-semibold tracking-[-0.01em] whitespace-pre-wrap max-lg:-mb-1 lg:text-[26px] lg:leading-tight">
                   {exchange.question}
                 </p>
                 <ExchangeAnswer
@@ -152,27 +171,31 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
                 type="button"
                 disabled={limited}
                 onClick={() => choose(question)}
-                className={`flex items-center justify-between gap-4 border-b text-left leading-tight ${limited ? "min-h-12 border-line text-[17px] font-medium text-disabled-ink" : "flex-1 border-control py-4 text-xl font-semibold tracking-[-0.02em] last:border-transparent lg:text-[34px]"}`}
+                className={`flex items-center justify-between gap-4 border-b text-left ${limited ? "min-h-11 border-line py-2.5 text-base leading-tight font-medium text-disabled-ink lg:min-h-12 lg:text-[17px] lg:leading-tight" : "flex-1 border-control py-4 text-xl leading-[1.2] font-semibold last:border-transparent lg:text-[34px] lg:leading-tight lg:tracking-[-0.02em]"}`}
               >
                 {question}
                 <Icon
                   name="arrow"
-                  className={limited ? "size-[18px]" : "size-6 lg:size-[34px]"}
+                  className={
+                    limited ? "size-[18px]" : "size-[22px] lg:size-[34px]"
+                  }
                 />
               </button>
             ))}
           </div>
         )}
       </div>
-      {/* At the bottom of the window, unless the window is too low for it. */}
+      {/* At the bottom of the window, unless the window is too low for it. The
+          narrow one is smaller, and stays also in a lower window, such as one
+          with the on-screen keyboard open (globals.css). */}
       <div
+        ref={measureComposer}
         data-composer
-        data-running={running || undefined}
-        className="bottom-0 border-t border-line bg-background px-5 pt-6 pb-8 lg:px-18 [@media(min-height:30rem)]:sticky"
+        className="bottom-0 border-t border-line bg-background px-4 pt-3.5 pb-4 max-lg:[@media(min-height:20rem)]:sticky lg:px-18 lg:pt-6 lg:pb-8 [@media(min-height:30rem)]:sticky"
       >
         <div className="max-w-[760px]">
           {limited && (
-            <div className="mb-2.5 flex items-start gap-3 rounded bg-highlight px-4 py-3.5 leading-normal font-medium">
+            <div className="mb-2 flex items-start gap-3 rounded bg-highlight px-4 py-3.5 leading-normal font-medium lg:mb-2.5">
               <Icon name="clock" className="size-5" />
               <p id={limitId}>{state.limitReason}</p>
             </div>
@@ -185,12 +208,12 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
             aria-label={chatTexts.questionForm}
             tabIndex={limited ? -1 : undefined}
             onSubmit={onSubmit}
-            className="flex flex-col gap-2.5"
+            className="flex flex-col gap-2 lg:gap-2.5"
           >
             <label htmlFor={inputId} className="text-[15px] leading-[1.3] font-semibold">
               {chatTexts.questionLabel}
             </label>
-            <div className="flex flex-wrap items-end justify-end gap-2 rounded border-[1.5px] border-control p-2.5 has-[textarea:disabled]:border-line has-[textarea:disabled]:bg-soft has-[textarea[aria-invalid=true]]:border-2 has-[textarea[aria-invalid=true]]:border-error">
+            <div className="flex flex-wrap items-end justify-end gap-x-2 gap-y-1.5 rounded border-[1.5px] border-control p-2.5 has-[textarea:disabled]:border-line has-[textarea:disabled]:bg-soft has-[textarea[aria-invalid=true]]:border-2 has-[textarea[aria-invalid=true]]:border-error">
               <textarea
                 ref={input}
                 id={inputId}
@@ -201,8 +224,10 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
                 disabled={limited}
                 aria-invalid={tooLong}
                 aria-describedby={describedBy || undefined}
-                // Too long, it shows 8 lines, where the window has the room.
-                className="mr-2 min-w-0 flex-[1_1_12rem] resize-none rounded-sm bg-transparent px-1.5 py-1 text-base leading-normal lg:[@media(min-height:48rem)]:aria-invalid:h-50"
+                // Narrow, it is a row of its own, of one line, which grows with
+                // the text where the browser can do that. Wide and too long, it
+                // shows 8 lines, where the window has the room.
+                className="min-w-0 flex-[1_1_12rem] resize-none rounded-sm bg-transparent px-1.5 py-1 text-base leading-normal max-lg:field-sizing-content max-lg:max-h-[min(6.5rem,20dvh)] max-lg:min-h-8 max-lg:basis-full max-lg:not-supports-[field-sizing:content]:h-8 lg:mr-2 lg:[@media(min-height:48rem)]:aria-invalid:h-50"
               />
               {/* The buttons are siblings of the input: React then removes the
                   stop button, and runs its `keepFocus`, before a limit disables

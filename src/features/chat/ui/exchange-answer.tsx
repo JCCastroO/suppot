@@ -81,8 +81,8 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
       return (
         <>
           <AnswerText answer={exchange} onSelectSource={onSelectSource} />
-          <div className="flex items-start gap-3.5 rounded bg-soft px-5 py-[18px] text-base leading-normal">
-            <Icon name="mail" className="size-5" />
+          <div className="flex items-start gap-3.5 rounded bg-soft px-5 py-[18px] text-[15px] leading-normal lg:text-base lg:leading-normal">
+            <Icon name="mail" className="size-5 max-lg:hidden" />
             <p>
               {chatTexts.supportPrompt}{" "}
               <a
