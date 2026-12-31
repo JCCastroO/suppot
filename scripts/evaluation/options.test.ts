@@ -25,6 +25,11 @@ describe("the options of npm run eval", () => {
     });
   });
 
+  it("takes a label of at most 50 characters", () => {
+    expect(readOptions(["--label", "a".repeat(50)])).toBeDefined();
+    expect(readOptions(["--label", "a".repeat(51)])).toBeUndefined();
+  });
+
   it("renders a JSON file", () => {
     expect(readOptions(["--render", "docs/eval/a.json"])).toEqual({
       kind: "render",

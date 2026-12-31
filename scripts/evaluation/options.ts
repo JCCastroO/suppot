@@ -8,7 +8,7 @@ export const usage = [
   "  npm run eval -- --render <report.json>",
   "",
   "--held-out  asks the held-out questions, for one final check",
-  "--label     ends the names of the report files: lower-case words joined by hyphens",
+  "--label     ends the names of the report files: lower-case words joined by hyphens, at most 50 characters",
   "--render    writes the Markdown of a reviewed report again, and asks nothing",
 ].join("\n");
 
@@ -53,8 +53,9 @@ export function readOptions(
   }
 
   const named = label ?? (heldOut ? "held-out" : "questions");
-  // It is part of a file name.
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(named)
+  // It is part of a file name, which has a limit. A longer one would fail when
+  // the run is saved, after it is paid.
+  return named.length <= 50 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(named)
     ? { kind: "run", heldOut, label: named }
     : undefined;
 }

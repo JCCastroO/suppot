@@ -138,9 +138,10 @@ runCommand(async () => {
   if (!run) return false;
 
   // Also a run that stopped early: its report says that it is incomplete.
+  // Printed first: it is all that is left of a paid run if the save fails.
+  console.log(summaryLines(run).join("\n"));
   const folder = join(process.cwd(), "docs", "eval");
   const saved = saveReport(folder, run, command.label);
-  console.log(summaryLines(run).join("\n"));
   for (const file of [saved.json, saved.markdown]) {
     console.log(`Saved: ${relative(process.cwd(), file)}`);
   }

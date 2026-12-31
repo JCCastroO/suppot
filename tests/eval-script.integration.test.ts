@@ -420,6 +420,17 @@ describe("npm run eval", { timeout: 90_000 }, () => {
     expect(report.data.questions.at(-1)?.result.outcome).toBe("not_asked");
   });
 
+  it("prints the summary and exits with an error when the save fails", () => {
+    // A file where the folder of the reports goes.
+    writeFileSync(join(folder, "docs"), "");
+
+    const { status, stderr, printed } = evaluate();
+
+    expect(printed.at(-1)).toBe("Run complete.");
+    expect(stderr).toMatch(/^Unexpected error: name=\w+ code=\w+\n$/);
+    expect(status).toBe(1);
+  });
+
   it("writes a second report beside the first, then the held-out one", () => {
     expect(evaluate().status).toBe(0);
     const first = onlyReport();
