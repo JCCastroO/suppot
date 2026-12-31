@@ -6,6 +6,7 @@ import { AnswerText } from "./answer-text";
 import { secondaryButton } from "./button-styles";
 import type { Exchange } from "./chat-state";
 import { chatTexts } from "./chat-texts";
+import { Icon } from "./icon";
 
 type Props = {
   exchange: Exchange;
@@ -14,6 +15,16 @@ type Props = {
   onRetry?: () => void;
 };
 
+/** What went wrong, in the error style. */
+function ErrorNote({ text }: { text: string }) {
+  return (
+    <p className="flex items-start gap-2.5 text-base leading-normal font-medium text-error">
+      <Icon name="warning" className="size-5" />
+      <span>{text}</span>
+    </p>
+  );
+}
+
 export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
   const retryButton = onRetry && (
     <button
@@ -21,22 +32,24 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
       onClick={onRetry}
       className={`self-start ${secondaryButton}`}
     >
+      <Icon name="retry" className="size-[18px]" />
       {chatTexts.retry}
     </button>
   );
 
   switch (exchange.status) {
     case "searching":
+    case "slow-start":
       return (
         <p>
           {/* Still and full with reduced motion. */}
-          <span className="-ml-1.5 bg-linear-to-r from-highlight to-highlight bg-size-[100%_100%] bg-no-repeat px-1.5 py-[3px] motion-safe:animate-sweep">
-            {chatTexts.searching}
+          <span className="-ml-1.5 box-decoration-clone bg-linear-to-r from-highlight to-highlight bg-size-[100%_100%] bg-no-repeat px-1.5 py-[3px] motion-safe:animate-sweep">
+            {exchange.status === "searching"
+              ? chatTexts.searching
+              : chatTexts.slowStart}
           </span>
         </p>
       );
-    case "slow-start":
-      return <p>{chatTexts.slowStart}</p>;
     case "streaming":
       return (
         <AnswerText
@@ -54,11 +67,12 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
           {exchange.text !== "" && (
             <AnswerText answer={exchange} onSelectSource={onSelectSource} />
           )}
-          <p className="italic">
-            {exchange.status === "stopped"
-              ? chatTexts.stopped
-              : chatTexts.connectionLost}
-          </p>
+          {/* A stop was the visitor's choice, and is no error. */}
+          {exchange.status === "stopped" ? (
+            <p className="text-base text-muted">{chatTexts.stopped}</p>
+          ) : (
+            <ErrorNote text={chatTexts.connectionLost} />
+          )}
           {retryButton}
         </>
       );
@@ -67,23 +81,31 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
       return (
         <>
           <AnswerText answer={exchange} onSelectSource={onSelectSource} />
-          <p>
-            {chatTexts.supportPrompt}{" "}
-            <a href={`mailto:${chatTexts.supportEmail}`} className="underline">
-              {chatTexts.supportEmail}
-            </a>
-          </p>
+          <div className="flex items-start gap-3.5 rounded bg-soft px-5 py-[18px] text-base leading-normal">
+            <Icon name="mail" className="size-5" />
+            <p>
+              {chatTexts.supportPrompt}{" "}
+              <a
+                href={`mailto:${chatTexts.supportEmail}`}
+                className="font-semibold underline underline-offset-3"
+              >
+                {chatTexts.supportEmail}
+              </a>
+            </p>
+          </div>
         </>
       );
     case "failed":
+      return (
+        <>
+          <ErrorNote text={exchange.message} />
+          {retryButton}
+        </>
+      );
     case "expired":
       return (
         <>
-          <p>
-            {exchange.status === "failed"
-              ? exchange.message
-              : chatTexts.conversationExpired}
-          </p>
+          <p className="text-muted">{chatTexts.conversationExpired}</p>
           {retryButton}
         </>
       );

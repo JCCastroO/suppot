@@ -11,6 +11,8 @@
   --color-highlight: #ffe14d;
   --color-ink: #1a1a17;
   --color-foreground: var(--color-ink);
+  --color-muted: #595b57;
+  --color-error: #b3261e;
   --color-ink-hover: #45463f;
   --color-control: #767872;
   --color-line: #d9d9d3;
@@ -57,6 +59,14 @@ body {
     @media (width < 30rem) {
       html:has([data-composer]) {
         scroll-padding-bottom: 19rem;
+      }
+    }
+
+    /* On a desktop, a too-long question makes the composer taller, and a
+       request that runs can add the challenge of the bot check. */
+    @media (width >= 64rem) and (min-height: 48rem) {
+      html:has([data-composer][data-running], [data-composer] [aria-invalid="true"]) {
+        scroll-padding-bottom: 27rem;
       }
     }
 

@@ -21,6 +21,7 @@ import { canRetry, isRunning } from "./chat-state";
 import { chatTexts } from "./chat-texts";
 import { ExchangeAnswer } from "./exchange-answer";
 import { FollowNewText } from "./follow-new-text";
+import { Icon } from "./icon";
 import { SourcePanel } from "./source-panel";
 import { useChat } from "./use-chat";
 import { useTurnstile } from "./use-turnstile";
@@ -139,29 +140,25 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
             ))}
           </ul>
         )}
-        {/* After a limit they are back, disabled, as the input is. */}
+        {/* After a limit they are back, disabled, as the input is, and small:
+            the conversation stays the main thing. */}
         {(empty || limited) && (
-          <div className="flex flex-1 flex-col border-t-2 border-ink">
+          <div
+            className={`flex flex-col ${limited ? "max-w-[760px] border-t border-line" : "flex-1 border-t-2 border-ink"}`}
+          >
             {chatTexts.suggestedQuestions.map((question) => (
               <button
                 key={question}
                 type="button"
                 disabled={limited}
                 onClick={() => choose(question)}
-                className="flex flex-1 items-center justify-between gap-4 border-b border-control py-4 text-left text-xl leading-tight font-semibold tracking-[-0.02em] last:border-transparent disabled:text-disabled-ink lg:text-[34px]"
+                className={`flex items-center justify-between gap-4 border-b text-left leading-tight ${limited ? "min-h-12 border-line text-[17px] font-medium text-disabled-ink" : "flex-1 border-control py-4 text-xl font-semibold tracking-[-0.02em] last:border-transparent lg:text-[34px]"}`}
               >
                 {question}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="square"
-                  className="size-6 flex-none lg:size-[34px]"
-                >
-                  <path d="M5 12h13M13 6l6 6-6 6" />
-                </svg>
+                <Icon
+                  name="arrow"
+                  className={limited ? "size-[18px]" : "size-6 lg:size-[34px]"}
+                />
               </button>
             ))}
           </div>
@@ -170,12 +167,19 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
       {/* At the bottom of the window, unless the window is too low for it. */}
       <div
         data-composer
+        data-running={running || undefined}
         className="bottom-0 border-t border-line bg-background px-5 pt-6 pb-8 lg:px-18 [@media(min-height:30rem)]:sticky"
       >
         <div className="max-w-[760px]">
-          <p id={limitId} className="font-medium not-empty:mb-3">
-            {state.limitReason}
-          </p>
+          {limited && (
+            <div className="mb-2.5 flex items-start gap-3 rounded bg-highlight px-4 py-3.5 leading-normal font-medium">
+              <Icon name="clock" className="size-5" />
+              <p id={limitId}>{state.limitReason}</p>
+            </div>
+          )}
+          {/* Cloudflare's widget, which shows only a challenge (ADR 0025). It
+              is always in the page, and never inside a hidden element. */}
+          <div ref={containerRef} data-testid="bot-check" />
           <form
             ref={form}
             aria-label={chatTexts.questionForm}
@@ -186,7 +190,7 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
             <label htmlFor={inputId} className="text-[15px] leading-[1.3] font-semibold">
               {chatTexts.questionLabel}
             </label>
-            <div className="flex flex-wrap items-end justify-end gap-2 rounded border-[1.5px] border-control p-2.5 has-[textarea:disabled]:bg-soft">
+            <div className="flex flex-wrap items-end justify-end gap-2 rounded border-[1.5px] border-control p-2.5 has-[textarea:disabled]:border-line has-[textarea:disabled]:bg-soft has-[textarea[aria-invalid=true]]:border-2 has-[textarea[aria-invalid=true]]:border-error">
               <textarea
                 ref={input}
                 id={inputId}
@@ -197,7 +201,8 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
                 disabled={limited}
                 aria-invalid={tooLong}
                 aria-describedby={describedBy || undefined}
-                className="mr-2 min-w-0 flex-[1_1_12rem] resize-none rounded-sm bg-transparent px-1.5 py-1 text-base leading-normal"
+                // Too long, it shows 8 lines, where the window has the room.
+                className="mr-2 min-w-0 flex-[1_1_12rem] resize-none rounded-sm bg-transparent px-1.5 py-1 text-base leading-normal lg:[@media(min-height:48rem)]:aria-invalid:h-50"
               />
               {/* The buttons are siblings of the input: React then removes the
                   stop button, and runs its `keepFocus`, before a limit disables
@@ -222,15 +227,17 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
               </button>
             </div>
             {tooLong && (
-              <div id={tooLongId}>
+              <div
+                id={tooLongId}
+                className="flex justify-between gap-4 text-[15px] leading-normal font-medium text-error"
+              >
                 <p>{chatTexts.questionTooLong}</p>
-                <p>{chatTexts.characterCount(length, maxQuestionLength)}</p>
+                <p className="whitespace-nowrap tabular-nums">
+                  {chatTexts.characterCount(length, maxQuestionLength)}
+                </p>
               </div>
             )}
           </form>
-          {/* Cloudflare's widget, which shows only a challenge (ADR 0025). It
-              is always in the page, and never inside a hidden element. */}
-          <div ref={containerRef} data-testid="bot-check" />
         </div>
       </div>
       {source && (
