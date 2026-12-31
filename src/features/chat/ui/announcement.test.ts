@@ -26,6 +26,13 @@ describe("announcementOf", () => {
     ).toBeUndefined();
   });
 
+  it("is nothing new once a searching answer has started", () => {
+    // Told already, or the slow start was told after it.
+    expect(
+      of({ question, requestId: 1, status: "searching", started: true }),
+    ).toBeUndefined();
+  });
+
   it.each<[Exchange, string]>([
     [
       { question, requestId: 1, status: "searching", started: false },

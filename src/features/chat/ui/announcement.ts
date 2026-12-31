@@ -28,8 +28,10 @@ function textOf(
   limitReason: string | undefined,
 ): string | undefined {
   switch (exchange.status) {
+    // Once started, there is nothing new to tell: the search was told, or the
+    // slow start after it.
     case "searching":
-      return chatTexts.searching;
+      return exchange.started ? undefined : chatTexts.searching;
     case "slow-start":
       return chatTexts.slowStart;
     // Not word by word: only the finished answer is told.
