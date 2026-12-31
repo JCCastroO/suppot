@@ -28,7 +28,7 @@ describe("error mapping", () => {
     ["TOO_MANY_PAGES", 422],
     ["PDF_ENCRYPTED", 422],
     ["NO_TEXT_FOUND", 422],
-    ["LIMIT_REACHED", 429],
+    ["VISITOR_LIMIT", 429],
     ["EMBEDDING_FAILED", 502],
     ["SERVICE_UNAVAILABLE", 503],
     ["DEMO_PAUSED", 503],
