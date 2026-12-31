@@ -51,7 +51,8 @@ export function renderSavedReport(
 ): Result<string, "UNREADABLE" | "INVALID_RUN"> {
   let data: unknown;
   try {
-    data = JSON.parse(readFileSync(file, "utf8"));
+    // An editor may save the reviewed file with a byte order mark.
+    data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch {
     // The message of the error can quote the file.
     return err("UNREADABLE", "it cannot be read as JSON");

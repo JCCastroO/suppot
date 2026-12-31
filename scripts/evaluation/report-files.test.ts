@@ -70,6 +70,13 @@ describe("the files of a report", () => {
     expect(readdirSync(folder)).toHaveLength(4);
   });
 
+  it("renders a file that starts with a byte order mark", () => {
+    const saved = saveReport(folder, data, "a");
+    writeFileSync(saved.json, `\uFEFF${read(saved.json)}`);
+
+    expect(renderSavedReport(saved.json).ok).toBe(true);
+  });
+
   it.each([
     ["is missing", undefined, "UNREADABLE"],
     ["is not JSON", "{", "UNREADABLE"],
