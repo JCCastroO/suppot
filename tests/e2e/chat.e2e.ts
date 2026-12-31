@@ -2,47 +2,19 @@ import {
   type APIRequestContext,
   type APIResponse,
   expect,
-  type Page,
   test,
 } from "@playwright/test";
 
-import { fakeAdminPassword } from "../support/admin-env";
-import { buildPdf } from "../support/build-pdf";
 import { resetDatabase } from "../support/e2e-database";
 import { dummyTurnstileToken } from "../support/turnstile-env";
+import { uploadManual } from "../support/upload-manual";
 
 // `POST /api/messages` on the built server (spec 08), with the fake provider of
 // playwright.config.ts. Its vectors are similar for texts that share words.
 
 test.use({ extraHTTPHeaders: { "x-forwarded-for": "192.0.2.11" } });
 
-const refunds = "Secret refunds for returned shoes take five working days.";
 const question = "Do secret refunds for returned shoes take five days?";
-
-async function uploadManual(page: Page, baseURL: string) {
-  await page.goto("/admin/login");
-  await page
-    .getByLabel("Password")
-    .filter({ visible: true })
-    .fill(fakeAdminPassword);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/admin/documents");
-
-  const response = await page.request.post("/api/documents", {
-    headers: { origin: new URL(baseURL).origin },
-    multipart: {
-      file: {
-        name: "manual.pdf",
-        mimeType: "application/pdf",
-        // The answer is on page 2, so that the page is not right by chance.
-        buffer: Buffer.from(
-          buildPdf([["Bananas grow in warm climates."], [refunds]]),
-        ),
-      },
-    },
-  });
-  expect(response.status()).toBe(201);
-}
 
 const ask = (request: APIRequestContext, conversationId?: string) =>
   request.post("/api/messages", {
