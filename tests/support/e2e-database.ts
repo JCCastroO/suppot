@@ -59,6 +59,34 @@ export async function markDocumentReady(
   );
 }
 
+/**
+ * Sets the cost of the global row of a UTC day, as YYYY-MM-DD. The cost of
+ * that row is what counts against the monthly cap.
+ */
+export async function setGlobalCost(
+  date: string,
+  costMicros: number,
+): Promise<void> {
+  await withClient((client) =>
+    client.query(
+      `INSERT INTO usage_daily (date, subject, cost_micros)
+       VALUES ($1, 'global', $2)
+       ON CONFLICT (date, subject)
+       DO UPDATE SET cost_micros = excluded.cost_micros`,
+      [date, costMicros],
+    ),
+  );
+}
+
+export async function deleteGlobalRow(date: string): Promise<void> {
+  await withClient((client) =>
+    client.query(
+      "DELETE FROM usage_daily WHERE date = $1 AND subject = 'global'",
+      [date],
+    ),
+  );
+}
+
 async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
   // Never DATABASE_URL, which may be the database of a developer.
   const connectionString = process.env.E2E_DATABASE_URL;

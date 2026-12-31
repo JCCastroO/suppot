@@ -6,6 +6,12 @@
 import { randomUUID } from "node:crypto";
 
 import { searchChunks, type RetrievedChunk } from "@/features/knowledge";
+import {
+  reserveCost,
+  reserveQuestion,
+  type LimitErrorCode,
+  type Reservation,
+} from "@/features/usage";
 import { getAiProvider, type AiErrorCode, type TokenUsage } from "@/shared/ai";
 import { getRetrievalConfig } from "@/shared/config";
 import { logger } from "@/shared/lib/logger";
@@ -14,6 +20,7 @@ import { err, ok, type Result } from "@/shared/lib/result";
 import {
   buildAnswerPrompt,
   historyLimit,
+  maxOutputTokens,
   type Exchange,
 } from "./answer-prompt";
 import {
@@ -27,12 +34,11 @@ import {
   findExchanges,
   saveReply,
   startConversation,
+  ownsConversation,
 } from "./conversations";
+import { estimateAnswerCost } from "./estimate-answer-cost";
 import { createHoldBack } from "./no-answer";
 import { passesRetrievalGate } from "./retrieval-gate";
-
-/** Spec 08, requirement 9. */
-const maxOutputTokens = 400;
 
 // Not the codes of `errorResponse`: these are never turned into an HTTP status.
 const streamErrors = {
@@ -91,7 +97,18 @@ export type OpenedAnswer = {
   /** Of the reply that `writeAnswer` will save. */
   replyId: string;
   question: string;
+  /** The worst-case cost, which already counts against the cap. */
+  reservation: Reservation;
 };
+
+/**
+ * Who asks: a visitor, with the daily limits and the monthly cap, or the
+ * evaluation, with the cap only. `visitorId` is the owner of the conversation.
+ * `ip` is the plain address from `clientIp`.
+ */
+export type Asker =
+  | { kind: "visitor"; visitorId: string; ip: string }
+  | { kind: "evaluation"; visitorId: string };
 
 type Send = (event: ChatEvent) => void;
 
@@ -134,33 +151,69 @@ function disconnected(stats: Stats): Ending {
   return { outcome: "error", code: "ANSWER_FAILED" };
 }
 
+/** Reserves the worst-case cost of one answer (ADR 0023). */
+function reserveAnswer(
+  asker: Asker,
+  question: string,
+  isFollowUp: boolean,
+): Promise<Result<Reservation, LimitErrorCode>> {
+  const estimate = estimateAnswerCost({
+    question,
+    isFollowUp,
+    topK: getRetrievalConfig().RETRIEVAL_TOP_K,
+  });
+  if (asker.kind === "evaluation") return reserveCost(estimate);
+
+  const { visitorId, ip } = asker;
+  return reserveQuestion({ visitorId, ip }, estimate);
+}
+
 /**
  * Does everything that can still fail before the events start: it checks that
- * the conversation is the visitor's and saves the question. A conversation of
- * another visitor is not found, and then nothing is written. A database failure
- * is thrown.
+ * the conversation is the asker's, reserves the cost and saves the question, in
+ * this order (ADR 0002). A conversation of another visitor is not found, and
+ * then nothing is reserved or written. A refusal by a limit writes nothing. A
+ * database failure is thrown.
  */
 export async function openAnswer({
-  visitorId,
+  asker,
   question,
   conversationId,
 }: {
-  visitorId: string;
+  asker: Asker;
   question: string;
   /** Unset for a new conversation. */
   conversationId?: string;
-}): Promise<Result<OpenedAnswer, "NOT_FOUND">> {
-  const replyId = randomUUID();
-
-  if (conversationId === undefined) {
-    const started = await startConversation(visitorId, question);
-    return ok({ ...started, replyId, question });
+}): Promise<Result<OpenedAnswer, "NOT_FOUND" | LimitErrorCode>> {
+  const { visitorId } = asker;
+  if (
+    conversationId !== undefined &&
+    !(await ownsConversation(conversationId, visitorId))
+  ) {
+    return err("NOT_FOUND", "The conversation was not found.");
   }
 
-  const added = await addQuestion(conversationId, visitorId, question);
-  if (!added.ok) return added;
+  const reserved = await reserveAnswer(
+    asker,
+    question,
+    conversationId !== undefined,
+  );
+  if (!reserved.ok) return reserved;
 
-  return ok({ conversationId, questionId: added.value, replyId, question });
+  const saved =
+    conversationId === undefined
+      ? await startConversation(visitorId, question)
+      : {
+          conversationId,
+          questionId: await addQuestion(conversationId, question),
+        };
+
+  return ok({
+    ...saved,
+    replyId: randomUUID(),
+    question,
+    reservation: reserved.value,
+  });
 }
 
 /** Sends the deltas of the model and returns its whole text. */

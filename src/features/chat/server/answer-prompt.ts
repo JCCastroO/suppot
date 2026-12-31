@@ -26,6 +26,9 @@ Rules:
 /** The last exchanges that the model sees (spec 08, requirement 10). */
 export const historyLimit = 3;
 
+/** Spec 08, requirement 9. */
+export const maxOutputTokens = 400;
+
 /** A question and the answer it got. */
 export type Exchange = { question: string; answer: string };
 

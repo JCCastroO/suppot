@@ -14,7 +14,6 @@ import {
   messages,
   messageSources,
 } from "@/shared/db/schema";
-import { err, ok, type Result } from "@/shared/lib/result";
 
 import type { Exchange } from "./answer-prompt";
 import type { CheckedAnswer, Source } from "./check-answer";
@@ -61,31 +60,37 @@ export async function startConversation(
 }
 
 /**
- * Returns the id of the new question. Another visitor's conversation is not
- * found, the same as one that does not exist.
+ * Whether the conversation exists and is the visitor's. Another visitor's
+ * conversation is the same as one that does not exist.
+ */
+export async function ownsConversation(
+  conversationId: string,
+  visitorId: string,
+): Promise<boolean> {
+  // The database rejects a comparison with text that is not a UUID.
+  if (!z.uuid().safeParse(conversationId).success) return false;
+
+  const owned = await getDb()
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.visitorId, visitorId),
+      ),
+    );
+  return owned.length > 0;
+}
+
+/**
+ * Returns the id of the new question. The caller has checked that the
+ * conversation is the visitor's.
  */
 export async function addQuestion(
   conversationId: string,
-  visitorId: string,
   question: string,
-): Promise<Result<string, "NOT_FOUND">> {
-  // The database rejects a comparison with text that is not a UUID.
-  if (z.uuid().safeParse(conversationId).success) {
-    const owned = await getDb()
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.id, conversationId),
-          eq(conversations.visitorId, visitorId),
-        ),
-      );
-    if (owned.length > 0) {
-      return ok(await insertQuestion(getDb(), conversationId, question));
-    }
-  }
-
-  return err("NOT_FOUND", "The conversation was not found.");
+): Promise<string> {
+  return insertQuestion(getDb(), conversationId, question);
 }
 
 /**

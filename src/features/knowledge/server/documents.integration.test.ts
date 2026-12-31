@@ -512,13 +512,14 @@ describe("deleteDocument", () => {
 });
 
 describe("the public API", () => {
-  it("exports import, search, listing, deletion, their handlers and the list only", () => {
+  it("exports import, search, listing, deletion, their handlers, the list and the chunk limit only", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "DocumentsPanel",
       "deleteDocument",
       "getDocuments",
       "ingestDocument",
       "listDocuments",
+      "maxChunkTokens",
       "removeDocument",
       "searchChunks",
       "uploadDocument",

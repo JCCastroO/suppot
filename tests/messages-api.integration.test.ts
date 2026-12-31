@@ -1,4 +1,5 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "next/server";
@@ -27,6 +28,7 @@ import {
   documents,
   messages,
   messageSources,
+  usageDaily,
 } from "@/shared/db/schema";
 
 import { fakeAdminEnv } from "./support/admin-env";
@@ -111,6 +113,13 @@ beforeEach(async () => {
   // Empty counts as unset, so that the defaults apply.
   vi.stubEnv("RETRIEVAL_TOP_K", "");
   vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
+  // The cost of a reservation has the price of the configured models.
+  vi.stubEnv("AI_PROVIDER", "fake");
+  vi.stubEnv("OPENAI_ANSWER_MODEL", "");
+  vi.stubEnv("OPENAI_EMBEDDING_MODEL", "");
+  vi.stubEnv("MONTHLY_COST_CAP_USD", "");
+  vi.stubEnv("VISITOR_DAILY_LIMIT", "");
+  vi.stubEnv("IP_DAILY_LIMIT", "");
   vi.clearAllMocks();
   jar.clear();
   cookiesSet.length = 0;
@@ -139,6 +148,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await getDb().delete(documents);
   await getDb().delete(conversations);
+  // Requests without an IP address share one, which has a daily limit.
+  await getDb().delete(usageDaily);
   vi.unstubAllEnvs();
 });
 
@@ -201,6 +212,8 @@ const storedMessages = () =>
 const storedReplies = async () =>
   (await storedMessages()).filter((row) => row.role === "assistant");
 const storedConversations = () => getDb().select().from(conversations);
+const usageRows = () =>
+  getDb().select().from(usageDaily).orderBy(asc(usageDaily.subject));
 
 /** Asks once, to the end. Returns the id of the conversation. */
 async function startedConversation() {
@@ -246,6 +259,7 @@ describe("an invalid request", () => {
     expect(providerCalls).toEqual([]);
     expect(await storedConversations()).toEqual([]);
     expect(await storedMessages()).toEqual([]);
+    expect(await usageRows()).toEqual([]);
     expect(after).not.toHaveBeenCalled();
   });
 });
@@ -274,6 +288,7 @@ describe("a conversation that is not the visitor's", () => {
     const conversationId = await startedConversation();
     await arrange();
     const before = await storedMessages();
+    const usageBefore = await usageRows();
     cookiesSet.length = 0;
     providerCalls = [];
     vi.mocked(after).mockClear();
@@ -290,6 +305,7 @@ describe("a conversation that is not the visitor's", () => {
     expect(cookiesSet).toEqual([]);
     expect(providerCalls).toEqual([]);
     expect(await storedMessages()).toEqual(before);
+    expect(await usageRows()).toEqual(usageBefore);
     expect(after).not.toHaveBeenCalled();
   });
 });
@@ -642,6 +658,240 @@ it("gives the log lines of the stream the id of the request", async () => {
   expect(lines[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
   expect(new Set(lines.map((line) => line.requestId)).size).toBe(1);
   expect(output.text()).not.toContain("secret");
+});
+
+/** What a refusal must leave as it was. */
+const stored = async () => ({
+  conversations: await storedConversations(),
+  messages: await storedMessages(),
+  usage: await usageRows(),
+});
+
+/** Asks and checks that a limit refuses before anything else happens. */
+async function expectRefused(
+  body: unknown,
+  status: number,
+  error: { code: string; message: string },
+  headers: Record<string, string> = {},
+) {
+  await Promise.all(endings());
+  const before = await stored();
+  providerCalls = [];
+  vi.mocked(after).mockClear();
+
+  const response = await post(body, headers);
+
+  expect(response.status).toBe(status);
+  expect(response.headers.get("content-type")).toBe("application/json");
+  expect(await response.json()).toEqual({
+    error: { ...error, requestId: expect.any(String) },
+  });
+  expect(providerCalls).toEqual([]);
+  expect(after).not.toHaveBeenCalled();
+  expect(await stored()).toEqual(before);
+}
+
+const visitorLimit = {
+  code: "VISITOR_LIMIT",
+  message: "You've reached today's question limit. Come back tomorrow.",
+};
+const demoPaused = {
+  code: "DEMO_PAUSED",
+  message:
+    "The demo has reached its monthly budget. It will be back next month.",
+};
+
+/** Asks once and reads the answer to its end. */
+async function expectStream(response: Response) {
+  expect(response.status).toBe(200);
+  expect((await eventsOf(response)).at(-1)!.event).toBe("done");
+}
+
+describe("the daily limit of a visitor", () => {
+  it("refuses question 21, new or follow-up", async () => {
+    const conversationId = await startedConversation();
+    for (let n = 2; n <= 20; n++) {
+      await expectStream(await post({ question }));
+    }
+
+    await expectRefused({ question }, 429, visitorLimit);
+    await expectRefused({ question, conversationId }, 429, visitorLimit);
+  });
+
+  it("allows exactly 20 of 30 simultaneous requests of a new visitor", async () => {
+    // For its cookie only: the counts start again.
+    await startedConversation();
+    await Promise.all(endings());
+    await getDb().delete(conversations);
+    await getDb().delete(usageDaily);
+    cookiesSet.length = 0;
+    providerCalls = [];
+
+    const responses = await Promise.all(
+      Array.from({ length: 30 }, () => post({ question })),
+    );
+    await Promise.all(responses.map((response) => response.clone().text()));
+    await Promise.all(endings());
+
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(20);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(10);
+    for (const response of responses) {
+      expect(response.headers.get("content-type")).toBe(
+        response.status === 200 ? "text/event-stream" : "application/json",
+      );
+    }
+    // One visitor: the cookie was not replaced.
+    expect(cookiesSet).toEqual([]);
+    expect(await storedConversations()).toHaveLength(20);
+    expect(providerCalls.filter((call) => call === "embed")).toHaveLength(20);
+  });
+});
+
+describe("the daily limit of an IP address", () => {
+  it("refuses a visitor who clears the cookie", async () => {
+    const from = { "x-forwarded-for": "192.0.2.21" };
+    for (let n = 1; n <= 60; n++) {
+      jar.clear();
+      await expectStream(await post({ question }, from));
+    }
+
+    jar.clear();
+    await expectRefused({ question }, 429, visitorLimit, from);
+    // Another address is not limited by it.
+    jar.clear();
+    await expectStream(
+      await post({ question }, { "x-forwarded-for": "192.0.2.22" }),
+    );
+  });
+});
+
+describe("the monthly cap", () => {
+  it("pauses new and follow-up questions of any visitor", async () => {
+    const conversationId = await startedConversation();
+    await Promise.all(endings());
+    await getDb()
+      .update(usageDaily)
+      .set({ costMicros: 3_000_000 })
+      .where(eq(usageDaily.subject, "global"));
+
+    await expectRefused({ question }, 503, demoPaused);
+    await expectRefused({ question, conversationId }, 503, demoPaused);
+    jar.clear();
+    await expectRefused({ question }, 503, demoPaused, {
+      "x-forwarded-for": "192.0.2.23",
+    });
+  });
+});
+
+describe("a limit check that fails", () => {
+  it.each([
+    ["a new question", false],
+    ["a follow-up", true],
+  ])("gives 500 and saves and calls nothing for %s", async (_, followUp) => {
+    const conversationId = await startedConversation();
+    await Promise.all(endings());
+    const before = await storedMessages();
+    providerCalls = [];
+    vi.mocked(after).mockClear();
+    const output = captureOutput();
+
+    await getDb().execute("ALTER TABLE usage_daily RENAME TO usage_gone");
+    try {
+      const response = await post({
+        question,
+        conversationId: followUp ? conversationId : undefined,
+      });
+
+      expect(response.status).toBe(500);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Something went wrong. Try again.",
+        },
+      });
+    } finally {
+      await getDb().execute("ALTER TABLE usage_gone RENAME TO usage_daily");
+    }
+
+    expect(providerCalls).toEqual([]);
+    expect(after).not.toHaveBeenCalled();
+    expect(await storedMessages()).toEqual(before);
+    expect(await storedConversations()).toHaveLength(1);
+    expect(output.lines().map((line) => line.msg)).toEqual(["Unhandled error"]);
+    expect(output.text()).not.toContain("secret");
+  });
+});
+
+describe("who asks", () => {
+  it("is always a visitor, whatever the request holds", async () => {
+    const asker = { kind: "evaluation", visitorId: randomUUID() };
+
+    await expectStream(
+      await post(
+        { question, asker, kind: "evaluation" },
+        { "x-asker": "evaluation" },
+      ),
+    );
+
+    expect(
+      (await usageRows()).map(({ subject, questions }) => [
+        subject.split(":")[0],
+        questions,
+      ]),
+    ).toEqual([
+      ["global", 0],
+      ["ip", 1],
+      ["visitor", 1],
+    ]);
+  });
+});
+
+/** Every row of every table, as text. */
+async function databaseText() {
+  const tables = await getDb().execute<{ tablename: string }>(
+    "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+  );
+  let text = "";
+  for (const { tablename } of tables.rows) {
+    const found = await getDb().execute<{ row: string }>(
+      `SELECT "${tablename}"::text AS row FROM "${tablename}"`,
+    );
+    text += found.rows.map(({ row }) => row).join("\n");
+  }
+  return text;
+}
+
+describe("the address in X-Forwarded-For", () => {
+  it.each([
+    ["an IPv4 address", "203.0.113.77", "203.0.113.77"],
+    ["an IPv6 address", "2001:db8:abcd:12::99", "2001:db8:abcd"],
+  ])("is in no table and no log line: %s", async (_, address, part) => {
+    const output = captureOutput();
+    const from = { "x-forwarded-for": address };
+
+    await expectStream(await post({ question }, from));
+    await Promise.all(endings());
+    // Also in the lines of a refusal and of a failure.
+    await getDb()
+      .update(usageDaily)
+      .set({ costMicros: 3_000_000 })
+      .where(eq(usageDaily.subject, "global"));
+    expect((await post({ question }, from)).status).toBe(503);
+    await getDb().execute("ALTER TABLE usage_daily RENAME TO usage_gone");
+    try {
+      expect((await post({ question }, from)).status).toBe(500);
+    } finally {
+      await getDb().execute("ALTER TABLE usage_gone RENAME TO usage_daily");
+    }
+
+    const rows = await databaseText();
+    // The address was counted, so the search covers the row that it made.
+    expect(rows).toMatch(/ip:[0-9a-f]{64}/);
+    expect(rows).not.toContain(part);
+    expect(output.lines().map((line) => line.msg)).toContain("Unhandled error");
+    expect(output.text()).not.toContain(part);
+  });
 });
 
 describe("the route", () => {
