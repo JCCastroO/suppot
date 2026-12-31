@@ -1,5 +1,12 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -41,6 +48,13 @@ const questions = JSON.parse(
 ) as { id: string; question: string; previousQuestion?: string }[];
 
 const followUps = questions.filter((q) => q.previousQuestion !== undefined);
+
+const heldOut = JSON.parse(
+  readFileSync(
+    join(root, "scripts/evaluation/held-out-questions.json"),
+    "utf8",
+  ),
+) as { id: string }[];
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let folder: string;
@@ -113,6 +127,7 @@ const refusing = () =>
 function evaluate(
   variables: Record<string, string> = settings(),
   transport = noNetwork(),
+  args: string[] = [],
 ) {
   writeFileSync(
     join(folder, ".env.local"),
@@ -142,6 +157,7 @@ function evaluate(
       `--import=${openPool}`,
       `--import=${transport}`,
       join(root, script),
+      ...args,
     ],
     {
       cwd: folder,
@@ -184,6 +200,70 @@ async function expectNoText(output: string) {
   expect(texts.length).toBeGreaterThan(questions.length + 3);
   for (const text of texts) expect(output).not.toContain(text);
 }
+
+const reportFolder = () => join(folder, "docs", "eval");
+
+/** The names of the reports, oldest first, without their extensions. */
+function reportNames(): string[] {
+  if (!existsSync(reportFolder())) return [];
+
+  const files = readdirSync(reportFolder()).sort();
+  const names = files
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => file.slice(0, -".json".length));
+  expect(files).toEqual(
+    names.flatMap((name) => [`${name}.json`, `${name}.md`]).sort(),
+  );
+  return names;
+}
+
+const reportPath = (file: string) => join(reportFolder(), file);
+const readReport = (file: string) => readFileSync(reportPath(file), "utf8");
+
+type Report = {
+  configuration: Record<string, unknown>;
+  questions: {
+    id: string;
+    answerable: boolean;
+    result: { outcome: string };
+    review: { verdict: string | null; inventsPolicy?: boolean | null };
+  }[];
+};
+
+/** The only report of the folder, as its two texts. */
+function onlyReport() {
+  const names = reportNames();
+  expect(names).toHaveLength(1);
+
+  const json = readReport(`${names[0]}.json`);
+  return {
+    name: names[0],
+    json,
+    markdown: readReport(`${names[0]}.md`),
+    data: JSON.parse(json) as Report,
+  };
+}
+
+/** Neither the key, the database URL, nor their names. */
+function expectNoSecrets(...reports: string[]) {
+  const secrets = [
+    "OPENAI_API_KEY",
+    "DATABASE_URL",
+    "sk-test-0123456789",
+    database.url,
+    new URL(database.url).password,
+    "postgres://",
+  ];
+
+  for (const report of reports) {
+    for (const secret of secrets) expect(report).not.toContain(secret);
+  }
+}
+
+const saved = (name: string) =>
+  ["json", "md"].map(
+    (extension) => `Saved: ${join("docs", "eval", `${name}.${extension}`)}`,
+  );
 
 const line = (id: string) =>
   expect.stringMatching(
@@ -233,9 +313,48 @@ describe("npm run eval", { timeout: 90_000 }, () => {
       expect.stringMatching(/^Cost: \$0\.\d{6}$/),
       expect.stringMatching(/^Duration: \d+\.\d s$/),
       "Run complete.",
+      ...saved(reportNames()[0]),
     ]);
     expect(status).toBe(0);
     await expectNoText(output);
+
+    const report = onlyReport();
+    expect(report.name).toMatch(
+      /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-questions$/,
+    );
+    expect(report.data.questions.map(({ id }) => id)).toEqual(
+      questions.map(({ id }) => id),
+    );
+    const imported = await query<{
+      name: string;
+      page_count: number;
+      created_at: Date;
+    }>("SELECT name, page_count, created_at FROM documents ORDER BY name");
+    expect(report.data.configuration).toEqual({
+      questionSet: "questions.json",
+      questionSetHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      gitCommit: execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+      }).trim(),
+      uncommittedChanges: expect.any(Boolean),
+      aiProvider: "fake",
+      answerModel: "gpt-6-luna",
+      reasoningEffort: "none",
+      embeddingModel: "text-embedding-3-small",
+      promptVersion: expect.any(String),
+      topK: 5,
+      minSimilarity: 0.05,
+      maxChunkTokens: expect.any(Number),
+      documents: imported.map((document) => ({
+        name: document.name,
+        pageCount: document.page_count,
+        importedAt: document.created_at.toISOString(),
+      })),
+    });
+    expect(report.markdown).toMatch(
+      /^# Evaluation report\n\n\*\*fake provider, not a measurement\*\*\n/,
+    );
+    expectNoSecrets(report.json, report.markdown);
 
     // Each question has its own visitor, and a follow-up keeps it.
     const asked = 20 + followUps.length;
@@ -268,9 +387,13 @@ describe("npm run eval", { timeout: 90_000 }, () => {
     expect(printed).toContain(
       "Questions: 20. Answered: 0, not found: 0, errors: 20, not asked: 0.",
     );
-    expect(printed.at(-1)).toBe("Run complete.");
+    expect(printed).toContain("Run complete.");
     expect(status).toBe(1);
     await expectNoText(output);
+    const report = onlyReport();
+    expect(report.markdown).toContain("**Not valid for comparison.**");
+    expect(report.markdown).not.toContain("not a measurement");
+    expectNoSecrets(report.json, report.markdown);
     // A follow-up whose previous question failed is not asked.
     expect(await count("messages", "role = 'user'")).toBe(20);
   });
@@ -287,11 +410,95 @@ describe("npm run eval", { timeout: 90_000 }, () => {
     expect(lines.slice(first)).toEqual(
       questions.slice(first).map(({ id }) => `${id}: not asked`),
     );
-    expect(printed.at(-1)).toBe(
+    expect(printed).toContain(
       "Run incomplete: the monthly cost cap was reached.",
     );
     expect(status).toBe(1);
     await expectNoText(output);
+    const report = onlyReport();
+    expect(report.markdown).toContain("**Incomplete run.**");
+    expect(report.data.questions.at(-1)?.result.outcome).toBe("not_asked");
+  });
+
+  it("prints the summary and exits with an error when the save fails", () => {
+    // A file where the folder of the reports goes.
+    writeFileSync(join(folder, "docs"), "");
+
+    const { status, stderr, printed } = evaluate();
+
+    expect(printed.at(-1)).toBe("Run complete.");
+    expect(stderr).toMatch(/^Unexpected error: name=\w+ code=\w+\n$/);
+    expect(status).toBe(1);
+  });
+
+  it("writes a second report beside the first, then the held-out one", () => {
+    expect(evaluate().status).toBe(0);
+    const first = onlyReport();
+
+    expect(evaluate().status).toBe(0);
+    expect(reportNames()).toHaveLength(2);
+
+    const { status, printed } = evaluate(settings(), noNetwork(), [
+      "--held-out",
+    ]);
+    expect(status).toBe(0);
+    expect(printed.slice(0, heldOut.length)).toEqual(
+      heldOut.map(({ id }) => line(id)),
+    );
+
+    const names = reportNames();
+    expect(names).toHaveLength(3);
+    expect(readReport(`${first.name}.json`)).toBe(first.json);
+    expect(readReport(`${first.name}.md`)).toBe(first.markdown);
+    const held = JSON.parse(readReport(`${names[2]}.json`)) as Report;
+    expect(names[2]).toMatch(/Z-held-out$/);
+    expect(held.configuration.questionSet).toBe("held-out-questions.json");
+    expect(held.configuration.questionSetHash).not.toBe(
+      first.data.configuration.questionSetHash,
+    );
+    expect(held.questions.map(({ id }) => id)).toEqual(
+      heldOut.map(({ id }) => id),
+    );
+  });
+
+  it("renders a reviewed file again with no database, key or variable", () => {
+    expect(evaluate().status).toBe(0);
+    const report = onlyReport();
+    expect(report.markdown).toContain("correctness not reviewed");
+
+    for (const question of report.data.questions) {
+      question.review.verdict = "correct";
+      if (!question.answerable) question.review.inventsPolicy = false;
+    }
+    const reviewed = JSON.stringify(report.data);
+    writeFileSync(reportPath(`${report.name}.json`), reviewed);
+
+    const file = join("docs", "eval", `${report.name}.json`);
+    const { status, stderr, printed } = evaluate({}, noNetwork(), [
+      "--render",
+      file,
+    ]);
+
+    expect(stderr).toBe("");
+    expect(printed).toEqual([`Rendered: ${file.replace(/json$/, "md")}`]);
+    expect(status).toBe(0);
+    expect(reportNames()).toEqual([report.name]);
+    expect(readReport(`${report.name}.json`)).toBe(reviewed);
+    expect(readReport(`${report.name}.md`)).toContain(
+      "- Correct answers: 20 of 20",
+    );
+  });
+
+  it("prints how to use it for an unknown option, and starts no run", async () => {
+    const { status, stderr, printed } = evaluate(settings(), noNetwork(), [
+      "--heldout",
+    ]);
+
+    expect(stderr).toMatch(/^Usage .*\n {2}npm run eval /);
+    expect(printed).toEqual([]);
+    expect(status).toBe(1);
+    expect(reportNames()).toEqual([]);
+    expect(await count("conversations")).toBe(0);
   });
 
   const oneNamed = "WHERE name = 'account-help.pdf'";
@@ -319,6 +526,7 @@ describe("npm run eval", { timeout: 90_000 }, () => {
       );
       expect(printed).toEqual([]);
       expect(status).toBe(1);
+      expect(reportNames()).toEqual([]);
       expect(await count("conversations")).toBe(0);
       expect(await count("usage_daily")).toBe(0);
     } finally {
@@ -348,6 +556,23 @@ describe("npm run eval", { timeout: 90_000 }, () => {
     expect(printed).toEqual([]);
     expect(status).toBe(1);
   });
+
+  it.each(["held_out", "label", "render"])(
+    "starts no run when npm kept the %s option",
+    async (option) => {
+      // As npm 11 does for an option without "--".
+      vi.stubEnv(`npm_config_${option}`, "true");
+
+      const { status, stderr, printed } = evaluate();
+      vi.unstubAllEnvs();
+
+      expect(stderr).toMatch(/^Usage \(the options go after --/);
+      expect(printed).toEqual([]);
+      expect(status).toBe(1);
+      expect(reportNames()).toEqual([]);
+      expect(await count("conversations")).toBe(0);
+    },
+  );
 
   it.each(["127.0.0.1", "[::1]"])("tries to connect to %s", (host) => {
     const { status, stderr, output } = evaluate(

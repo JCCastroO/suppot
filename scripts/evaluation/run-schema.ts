@@ -192,6 +192,10 @@ export const runSchema = z.object({
   durationMs: count,
   configuration: z.object({
     questionSet: text,
+    questionSetHash: text,
+    gitCommit: text,
+    /** Outside docs/eval/. */
+    uncommittedChanges: z.boolean(),
     aiProvider: text,
     answerModel: text,
     reasoningEffort: text,
@@ -200,6 +204,13 @@ export const runSchema = z.object({
     topK: z.int().positive(),
     minSimilarity: z.number(),
     maxChunkTokens: z.int().positive(),
+    documents: z.array(
+      z.object({
+        name: text,
+        pageCount: z.int().positive().nullable(),
+        importedAt: z.iso.datetime(),
+      }),
+    ),
   }),
   /** Every question of the set, also those that were not asked. */
   questions: z.array(question).superRefine((questions, context) => {

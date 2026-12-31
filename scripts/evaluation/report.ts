@@ -67,10 +67,19 @@ function status({ questions }: Run, metrics: Metrics): string[] {
   ];
 }
 
+// The fake provider answers with fixed text.
+const fakeWarning = ({ configuration }: Run) =>
+  configuration.aiProvider === "fake"
+    ? ["**fake provider, not a measurement**"]
+    : [];
+
 function configuration({ startedAt, configuration }: Run): string[] {
   const lines = [
     `Started at: ${startedAt}`,
     `Question set: ${configuration.questionSet}`,
+    `Question set hash: ${configuration.questionSetHash}`,
+    `Git commit: ${configuration.gitCommit}`,
+    `Uncommitted changes outside docs/eval/: ${yesNo(configuration.uncommittedChanges)}`,
     `AI provider: ${configuration.aiProvider}`,
     `Answer model: ${configuration.answerModel}`,
     `Reasoning effort: ${configuration.reasoningEffort}`,
@@ -79,6 +88,10 @@ function configuration({ startedAt, configuration }: Run): string[] {
     `Top K: ${configuration.topK}`,
     `Minimum similarity: ${configuration.minSimilarity}`,
     `Maximum chunk tokens: ${configuration.maxChunkTokens}`,
+    ...configuration.documents.map(
+      ({ name, pageCount, importedAt }) =>
+        `Document: ${name}, pages: ${pageCount ?? "unknown"}, imported at: ${importedAt}`,
+    ),
   ];
 
   return ["## Configuration", fenced(lines.join("\n"))];
@@ -310,6 +323,7 @@ export function renderReport(run: Run): string {
   const metrics = computeMetrics(run);
   const blocks = [
     "# Evaluation report",
+    ...fakeWarning(run),
     ...status(run, metrics),
     ...configuration(run),
     ...retrieval(metrics),

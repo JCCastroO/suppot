@@ -76,6 +76,19 @@ describe("report", () => {
     expect(markdown).not.toContain("Not valid for comparison");
   });
 
+  it("marks a run with the fake provider at the top, and no other", () => {
+    const data = run(answerable("a"));
+    const fake = renderReport({
+      ...data,
+      configuration: { ...data.configuration, aiProvider: "fake" },
+    });
+
+    expect(fake).toMatch(
+      /^# Evaluation report\n\n\*\*fake provider, not a measurement\*\*\n/,
+    );
+    expect(report(answerable("a"))).not.toContain("not a measurement");
+  });
+
   it("says that the demo is small, so the hit rate looks high", () => {
     expect(section(report(answerable("a")), "## Retrieval")).toContain(
       "The demo documents have only 8 pages, so a search returns most of the database and the hit rate looks high.",
@@ -121,6 +134,10 @@ describe("report", () => {
     const configuration = section(markdown, "## Configuration");
     for (const line of [
       "Question set: questions.json",
+      `Question set hash: ${"0".repeat(64)}`,
+      `Git commit: ${"a".repeat(40)}`,
+      "Uncommitted changes outside docs/eval/: no",
+      "Document: refund-policy.pdf, pages: 2, imported at: 2026-12-30T09:00:00.000Z",
       "AI provider: openai",
       "Answer model: gpt-6-luna",
       "Reasoning effort: none",
