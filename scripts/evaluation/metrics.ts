@@ -71,6 +71,16 @@ const isExpected = (question: RunQuestion, { documentName, page }: Source) =>
 export const chunksOf = ({ result }: RunQuestion) =>
   result.outcome === "not_asked" ? undefined : result.chunks;
 
+const allRetrieved = (
+  question: RunQuestion,
+  chunks: Source[],
+): boolean =>
+  question.expectedSources.every(({ document, page }) =>
+    chunks.some(
+      (chunk) => chunk.documentName === document && chunk.page === page,
+    ),
+  );
+
 function retrievalRow(
   question: RunQuestion,
   minSimilarity: number,
@@ -97,11 +107,7 @@ function retrievalRow(
   return {
     id,
     answerable,
-    hit: question.expectedSources.every(({ document, page }) =>
-      chunks.some(
-        (chunk) => chunk.documentName === document && chunk.page === page,
-      ),
-    ),
+    hit: allRetrieved(question, chunks),
     rank: first < 0 ? null : first + 1,
     bestScore,
     passed: bestScore !== null && bestScore >= minSimilarity,
@@ -142,7 +148,7 @@ function failureKinds(question: RunQuestion): FailureKind[] {
 
   if (result.outcome === "error") kinds.push("error");
   if (answerable) {
-    if (chunks && !retrievalRow(question, 0).hit) {
+    if (chunks && !allRetrieved(question, chunks)) {
       kinds.push("expected page not retrieved");
     }
     if (result.outcome === "answered" && !citesExpected(question)) {
