@@ -9,6 +9,7 @@ import { searchChunks, type RetrievedChunk } from "@/features/knowledge";
 import {
   reserveCost,
   reserveQuestion,
+  settleUsage,
   type LimitErrorCode,
   type Reservation,
 } from "@/features/usage";
@@ -321,9 +322,12 @@ const toDone = ({ outcome, content, sources }: CheckedAnswer): ChatEvent => ({
  * `error` of a failed answer are sent after the reply is saved. When the save
  * fails, the question stays without a reply.
  *
+ * An answer that does not end in `error` replaces its reserved cost with the
+ * real one (ADR 0002). Any other answer keeps the whole reservation.
+ *
  * The signal says that the visitor left. It cancels the calls of the provider
  * and ends the answer in `error`, unless the model has already completed. It
- * never cancels the save.
+ * never cancels the settlement or the save.
  */
 export async function writeAnswer(
   opened: OpenedAnswer,
@@ -351,6 +355,17 @@ export async function writeAnswer(
     ...stats,
     durationMs: since(startedAt),
   });
+
+  // The one place that settles (ADR 0022). After a failure the real usage is
+  // unknown. Before the save, so that a failed save cannot skip it.
+  if (ending.outcome !== "error") {
+    await settleUsage(opened.reservation, {
+      // Every such answer was searched. The model may not have been called.
+      embeddingTokens: stats.embeddingTokens!,
+      inputTokens: stats.inputTokens,
+      outputTokens: stats.outputTokens,
+    });
+  }
 
   // The one place that saves. Every ending comes here.
   try {

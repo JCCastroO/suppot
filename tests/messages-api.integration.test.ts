@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "next/server";
+import { Client } from "pg";
 import {
   afterAll,
   afterEach,
@@ -642,6 +643,49 @@ it("registers the answer with after() before it returns", async () => {
   provider.release();
   await ending;
   expect(await storedReplies()).toHaveLength(1);
+});
+
+it("gives after() a promise that includes the settlement", async () => {
+  const provider = usePausedProvider();
+  const request = new AbortController();
+  await post({ question }, {}, request.signal);
+
+  const blocker = new Client({ connectionString: database.url });
+  await blocker.connect();
+  const globalCost = async () =>
+    (await usageRows()).find((row) => row.subject === "global")!.costMicros;
+  const reserved = await globalCost();
+  let ended = false;
+  let ending: Promise<unknown>;
+
+  try {
+    await blocker.query("BEGIN");
+    // Holds the settlement.
+    await blocker.query(
+      "SELECT 1 FROM usage_daily WHERE subject = 'global' FOR UPDATE",
+    );
+    [ending] = endings();
+    void ending.then(() => (ended = true));
+    // The paused provider ignores the signal and completes its answer.
+    request.abort();
+    provider.release();
+    await vi.waitFor(async () => {
+      await blocker.query("SELECT pg_stat_clear_snapshot()");
+      const { rows } = await blocker.query(
+        `SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      expect(rows).toHaveLength(1);
+    }, 4000);
+
+    expect(ended).toBe(false);
+    await blocker.query("ROLLBACK");
+    await ending;
+  } finally {
+    await blocker.end();
+  }
+
+  expect(await globalCost()).toBeLessThan(reserved);
 });
 
 it("gives the log lines of the stream the id of the request", async () => {

@@ -21,6 +21,7 @@ import {
   type AnswerInput,
   type FakeProviderOptions,
 } from "@/shared/ai";
+import { settleUsage } from "@/features/usage";
 import {
   configGroup,
   getAiConfig,
@@ -55,6 +56,12 @@ vi.mock("@/shared/ai", async (importOriginal) => ({
 vi.mock("@/shared/config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared/config")>();
   return { ...actual, getRetrievalConfig: vi.fn(actual.getRetrievalConfig) };
+});
+
+// The real function, counted.
+vi.mock("@/features/usage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/usage")>();
+  return { ...actual, settleUsage: vi.fn(actual.settleUsage) };
 });
 
 // The real function, counted.
@@ -978,6 +985,296 @@ describe("a disconnect", () => {
     ]);
     expect(await storedSources()).toHaveLength(1);
     expect(saveReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** An answer whose calls report these tokens: it costs 9 millionths. */
+function useCountedProvider(deltas = ["secret five days [1]."]) {
+  const fake = createFakeProvider();
+  useProvider(undefined, {
+    async embed(texts, signal) {
+      const embedded = await fake.embed(texts, signal);
+      if (!embedded.ok) return embedded;
+      const usage = { inputTokens: 100, outputTokens: 0 };
+      return { ok: true, value: { ...embedded.value, usage } };
+    },
+    async *streamAnswer() {
+      for (const text of deltas) yield { type: "delta", text };
+      yield { type: "completed", usage: { inputTokens: 30, outputTokens: 8 } };
+    },
+  });
+}
+
+const globalRow = async () =>
+  (await usageRows()).find((row) => row.subject === "global");
+
+/** Embedding and answer input are stored together (ADR 0022). */
+const settled = { costMicros: 9, inputTokens: 130, outputTokens: 8 };
+
+/** The reservation of a first question, with nothing corrected. */
+const kept = () => ({
+  costMicros: costOf(false),
+  inputTokens: 0,
+  outputTokens: 0,
+});
+
+/** The questions that count toward the daily limits: visitor and IP. */
+const countedQuestions = async () =>
+  (await usageRows())
+    .filter((row) => row.subject !== "global")
+    .map((row) => row.questions);
+
+/**
+ * Starts `run` while a lock holds the settlement, calls `held` when it waits
+ * there, then releases it and waits for the end of `run`.
+ */
+async function withHeldSettlement(
+  run: () => Promise<void>,
+  held: () => Promise<void> | void,
+) {
+  const blocker = new Client({ connectionString: database.url });
+  await blocker.connect();
+
+  try {
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT 1 FROM usage_daily WHERE subject = 'global' FOR UPDATE",
+    );
+    const running = run();
+    await vi.waitFor(async () => {
+      await blocker.query("SELECT pg_stat_clear_snapshot()");
+      const { rows } = await blocker.query(
+        `SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      expect(rows).toHaveLength(1);
+    }, 4000);
+
+    await held();
+    await blocker.query("ROLLBACK");
+    await running;
+  } finally {
+    await blocker.end();
+  }
+}
+
+describe("the settlement", () => {
+  beforeEach(async () => {
+    await addDocument([closeText]);
+  });
+
+  it("has the real embedding, input and output tokens when answered", async () => {
+    useCountedProvider();
+
+    const { opened } = await answer();
+
+    expect(await globalRow()).toMatchObject(settled);
+    expect(settleUsage).toHaveBeenCalledExactlyOnceWith(opened.reservation, {
+      embeddingTokens: 100,
+      inputTokens: 30,
+      outputTokens: 8,
+    });
+  });
+
+  it.each([
+    ["NO_ANSWER", ["NO_ANSWER"]],
+    ["an answer without a valid citation", ["secret five days [7]."]],
+  ])("has the usage of both calls for %s", async (_, deltas) => {
+    useCountedProvider(deltas);
+
+    const { events } = await answer();
+
+    expect(events.at(-1)).toEqual(notFoundDone);
+    expect(await globalRow()).toMatchObject(settled);
+    expect(await countedQuestions()).toEqual([1, 1]);
+    expect(settleUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the embedding usage only when nothing passes the threshold", async () => {
+    useCountedProvider();
+
+    const { events } = await answer(farText);
+
+    expect(events).toEqual([notFoundDone]);
+    expect(modelCalls).toEqual([]);
+    expect(await globalRow()).toMatchObject({
+      costMicros: 2,
+      inputTokens: 100,
+      outputTokens: 0,
+    });
+    expect(await countedQuestions()).toEqual([1, 1]);
+    expect(settleUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => void]>([
+    ["the search", () => useProvider({ embedError: "TIMEOUT" })],
+    [
+      "the model, before the text",
+      () => useProvider({ streamError: { code: "UNAVAILABLE" } }),
+    ],
+    [
+      "the model, in the middle of the text",
+      () =>
+        useProvider({
+          streamError: { code: "UNAVAILABLE", afterDeltas: 1 },
+        }),
+    ],
+    [
+      "an unexpected error",
+      () =>
+        useProvider(undefined, {
+          async *streamAnswer() {
+            yield { type: "delta", text: "secret five " };
+            throw new Error("secret provider text");
+          },
+        }),
+    ],
+  ])("keeps the reserved cost after a failure of %s", async (_, arrange) => {
+    arrange();
+
+    const { events } = await answer();
+
+    expect(events.at(-1)).toMatchObject({ type: "error" });
+    expect(await globalRow()).toMatchObject(kept());
+    expect(await countedQuestions()).toEqual([1, 1]);
+    expect(settleUsage).not.toHaveBeenCalled();
+  });
+
+  it.each(["embed", "streamAnswer"] as const)(
+    "keeps the reserved cost when the visitor leaves during %s",
+    async (step) => {
+      const controller = new AbortController();
+      const fake = createFakeProvider();
+      useProvider(
+        undefined,
+        step === "embed"
+          ? {
+              async embed(texts) {
+                controller.abort();
+                return fake.embed(texts);
+              },
+            }
+          : {
+              async *streamAnswer(input, signal) {
+                controller.abort();
+                yield* fake.streamAnswer(input, signal);
+              },
+            },
+      );
+      const opened = await open();
+
+      await writeAnswer(opened, () => {}, controller.signal);
+
+      expect(await storedReplies()).toEqual([
+        expect.objectContaining({ outcome: "error" }),
+      ]);
+      expect(await globalRow()).toMatchObject(kept());
+      expect(await countedQuestions()).toEqual([1, 1]);
+      expect(settleUsage).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is made for an answer that the model completed for a visitor who left", async () => {
+    const controller = new AbortController();
+    useProvider(undefined, {
+      async *streamAnswer() {
+        yield { type: "delta", text: "secret five days [1]." };
+        controller.abort();
+        yield { type: "completed", usage: { inputTokens: 30, outputTokens: 8 } };
+      },
+    });
+    const opened = await open();
+
+    await writeAnswer(opened, () => {}, controller.signal);
+
+    expect(await globalRow()).toMatchObject({ outputTokens: 8 });
+    expect((await globalRow())!.costMicros).toBeLessThan(costOf(false));
+    expect(settleUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it("comes before the save, and a leaving visitor does not cancel it", async () => {
+    useCountedProvider();
+    const opened = await open();
+    const events: ChatEvent[] = [];
+    const controller = new AbortController();
+    let ended = false;
+
+    await withHeldSettlement(
+      () =>
+        writeAnswer(
+          opened,
+          (event) => events.push(event),
+          controller.signal,
+        ).then(() => {
+          ended = true;
+        }),
+      () => {
+        controller.abort();
+        expect(ended).toBe(false);
+        expect(saveReply).not.toHaveBeenCalled();
+        expect(types(events)).not.toContain("done");
+      },
+    );
+
+    expect(await globalRow()).toMatchObject(settled);
+    expect(types(events).at(-1)).toBe("done");
+  });
+
+  it("is made when saving the reply fails", async () => {
+    useCountedProvider();
+
+    await refuseReplies(async () => {
+      const { events } = await answer();
+
+      expect(events.at(-1)).toEqual(internalError);
+    });
+
+    expect(await storedReplies()).toEqual([]);
+    expect(await globalRow()).toMatchObject(settled);
+    expect(settleUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the reserved cost and still gives done when it fails", async () => {
+    useCountedProvider();
+    const opened = await open();
+    const events: ChatEvent[] = [];
+    const output = captureOutput();
+
+    await getDb().execute("ALTER TABLE usage_daily RENAME TO usage_gone");
+    try {
+      await writeAnswer(opened, (event) => events.push(event));
+    } finally {
+      await getDb().execute("ALTER TABLE usage_gone RENAME TO usage_daily");
+    }
+
+    expect(types(events)).toEqual(["delta", "done"]);
+    expect(await storedReplies()).toEqual([
+      expect.objectContaining({ outcome: "answered" }),
+    ]);
+    expect(await globalRow()).toMatchObject(kept());
+    expect(output.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: "The usage could not be settled",
+        reservedMicros: costOf(false),
+      }),
+    );
+    expect(output.text()).not.toContain("secret");
+    expect(settleUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it("is made for an evaluation answer too", async () => {
+    useCountedProvider();
+    const opened = await openAnswer({
+      asker: { kind: "evaluation", visitorId: visitor },
+      question,
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+
+    await writeAnswer(opened.value, () => {});
+
+    expect(await usageRows()).toEqual([
+      expect.objectContaining({ subject: "global", ...settled }),
+    ]);
   });
 });
 
