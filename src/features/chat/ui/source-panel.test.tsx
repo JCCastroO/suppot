@@ -146,10 +146,12 @@ describe("closing the source panel", () => {
 
     for (const index of [1, 0]) {
       await open(index);
+      const element = dialog();
       close();
       await pass();
 
       noDialog();
+      expect(element.open).toBe(false);
       expect(document.activeElement).toBe(citation(index));
     }
   });
