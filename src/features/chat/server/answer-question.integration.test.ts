@@ -21,7 +21,7 @@ import {
   type AnswerInput,
   type FakeProviderOptions,
 } from "@/shared/ai";
-import { settleUsage } from "@/features/usage";
+import { configuredCostInMicros, settleUsage } from "@/features/usage";
 import {
   configGroup,
   getAiConfig,
@@ -45,7 +45,13 @@ import {
   dummyTurnstileToken,
   fakeTurnstileEnv,
 } from "../../../../tests/support/turnstile-env";
-import { openAnswer, writeAnswer, type ChatEvent } from "../index";
+import {
+  answerPromptVersion,
+  openAnswer,
+  writeAnswer,
+  type AnswerResult,
+  type ChatEvent,
+} from "../index";
 import { saveReply } from "./conversations";
 import { estimateAnswerCost } from "./estimate-answer-cost";
 
@@ -1386,7 +1392,10 @@ describe("a save that fails", () => {
       refuseReplies(async () => {
         await expect(
           writeAnswer(opened, (event) => events.push(event)),
-        ).resolves.toBeUndefined();
+        ).resolves.toStrictEqual({
+          outcome: "error",
+          errorCode: "INTERNAL_ERROR",
+        });
       }),
     );
 
@@ -1403,7 +1412,9 @@ describe("a send that throws", () => {
     });
     const output = captureOutput();
 
-    await expect(writeAnswer(opened, send)).resolves.toBeUndefined();
+    await expect(writeAnswer(opened, send)).resolves.toMatchObject({
+      outcome: "answered",
+    });
 
     expect(send).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: "done" }),
@@ -1423,7 +1434,192 @@ describe("a send that throws", () => {
         writeAnswer(opened, () => {
           throw new Error("closed");
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toMatchObject({
+        outcome: "error",
+        errorCode: "INTERNAL_ERROR",
+      });
+    });
+  });
+});
+
+describe("the result of writeAnswer", () => {
+  let chunkIds: string[];
+
+  beforeEach(async () => {
+    chunkIds = await addDocument([closeText, otherText]);
+  });
+
+  /** The two chunks of the document, the best match first. */
+  const retrieved = () =>
+    [closeText, otherText].map((content, index) => ({
+      chunkId: chunkIds[index],
+      documentName: "secret-manual.pdf",
+      page: index * 2 + 1,
+      content,
+      similarity: expect.any(Number),
+    }));
+
+  const usage = { embeddingTokens: 100, inputTokens: 30, outputTokens: 8 };
+
+  const notFound = {
+    outcome: "not_found",
+    content: notFoundText,
+    sources: [],
+  };
+
+  async function resultOf(text = question, signal?: AbortSignal) {
+    const opened = await open(text);
+    const events: ChatEvent[] = [];
+    const output = captureOutput();
+    const result: AnswerResult = await writeAnswer(
+      opened,
+      (event) => events.push(event),
+      signal,
+    );
+    const lines = output.lines();
+    // Neither text nor chunks in the log.
+    expect(output.text()).not.toContain("secret");
+    for (const line of lines) expect(line).not.toHaveProperty("chunks");
+    vi.restoreAllMocks();
+
+    return { result, events, lines };
+  }
+
+  it("is the answer, its sources, all chunks and the tokens", async () => {
+    useCountedProvider();
+
+    const { result } = await resultOf();
+
+    expect(result).toStrictEqual({
+      outcome: "answered",
+      content: "secret five days [1].",
+      sources: [
+        {
+          citationNumber: 1,
+          chunkId: chunkIds[0],
+          documentName: "secret-manual.pdf",
+          page: 1,
+          excerpt: closeText,
+          score: expect.any(Number),
+        },
+      ],
+      chunks: retrieved(),
+      usage,
+    });
+    // The caller computes the cost, with the exported formula.
+    if (result.outcome !== "answered") throw new Error(result.outcome);
+    expect(configuredCostInMicros(result.usage)).toBe(settled.costMicros);
+    expect(answerPromptVersion).toMatch(/\S/);
+  });
+
+  it("says below_threshold, with the chunks and their scores", async () => {
+    useCountedProvider();
+
+    const { result, events, lines } = await resultOf(farText);
+
+    expect(modelCalls).toEqual([]);
+    expect(events).toStrictEqual([notFoundDone]);
+    expect(result).toStrictEqual({
+      ...notFound,
+      reason: "below_threshold",
+      chunks: expect.any(Array),
+      usage: { embeddingTokens: 100, inputTokens: 0, outputTokens: 0 },
+    });
+    if (result.outcome !== "not_found") throw new Error(result.outcome);
+    expect(result.chunks.map((chunk) => chunk.chunkId).sort()).toEqual(
+      [...chunkIds].sort(),
+    );
+    const { RETRIEVAL_MIN_SIMILARITY } = getRetrievalConfig();
+    for (const { similarity } of result.chunks) {
+      expect(similarity).toBeLessThan(RETRIEVAL_MIN_SIMILARITY);
+    }
+    for (const line of lines) expect(line).not.toHaveProperty("reason");
+  });
+
+  it.each([
+    ["no_answer", ["NO_ANSWER"]],
+    ["no_valid_citation", ["secret five days [7]."]],
+  ])("says %s after the model", async (reason, deltas) => {
+    useCountedProvider(deltas);
+
+    const { result, events, lines } = await resultOf();
+
+    expect(events.at(-1)).toStrictEqual(notFoundDone);
+    expect(result).toStrictEqual({
+      ...notFound,
+      reason,
+      chunks: retrieved(),
+      usage,
+    });
+    for (const line of lines) expect(line).not.toHaveProperty("reason");
+  });
+
+  it("has no chunks when the search fails", async () => {
+    useProvider({ embedError: "TIMEOUT" });
+
+    const { result } = await resultOf();
+
+    expect(result).toStrictEqual({ outcome: "error", errorCode: "TIMEOUT" });
+  });
+
+  it("keeps the chunks when the model fails", async () => {
+    useProvider({ streamError: { code: "UNAVAILABLE" } });
+
+    const { result } = await resultOf();
+
+    expect(result).toStrictEqual({
+      outcome: "error",
+      errorCode: "UNAVAILABLE",
+      chunks: retrieved(),
+    });
+  });
+
+  it("keeps the chunks after an unexpected error", async () => {
+    useProvider(undefined, {
+      async *streamAnswer() {
+        yield { type: "delta", text: "secret five " };
+        throw new Error("secret provider text");
+      },
+    });
+
+    const { result } = await resultOf();
+
+    expect(result).toStrictEqual({
+      outcome: "error",
+      errorCode: "INTERNAL_ERROR",
+      chunks: retrieved(),
+    });
+  });
+
+  it("is INTERNAL_ERROR with the chunks when the save fails", async () => {
+    useCountedProvider();
+
+    await refuseReplies(async () => {
+      const { result } = await resultOf();
+
+      expect(result).toStrictEqual({
+        outcome: "error",
+        errorCode: "INTERNAL_ERROR",
+        chunks: retrieved(),
+      });
+    });
+  });
+
+  it("is INTERNAL_ERROR when the visitor leaves, with the chunks", async () => {
+    const controller = new AbortController();
+    useProvider(undefined, {
+      async embed(texts) {
+        controller.abort();
+        return createFakeProvider().embed(texts);
+      },
+    });
+
+    const { result } = await resultOf(question, controller.signal);
+
+    expect(result).toStrictEqual({
+      outcome: "error",
+      errorCode: "INTERNAL_ERROR",
+      chunks: retrieved(),
     });
   });
 });
