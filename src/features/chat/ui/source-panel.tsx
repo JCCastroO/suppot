@@ -1,7 +1,7 @@
 // The source of a citation (spec 10, requirement 3). The document name and the
 // excerpt come from an uploaded PDF, so they are only ever rendered as text.
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 import type { ChatSource } from "../chat-events";
 import { chatTexts } from "./chat-texts";
@@ -9,10 +9,12 @@ import { chatTexts } from "./chat-texts";
 type Props = {
   source: ChatSource;
   onClose: () => void;
+  /** Inside the dialog, as the page outside it is inert. */
+  children?: ReactNode;
 };
 
 /** A modal dialog, open while it is rendered. */
-export function SourcePanel({ source, onClose }: Props) {
+export function SourcePanel({ source, onClose, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -64,6 +66,7 @@ export function SourcePanel({ source, onClose }: Props) {
       >
         {chatTexts.closeSource}
       </button>
+      {children}
     </dialog>
   );
 }

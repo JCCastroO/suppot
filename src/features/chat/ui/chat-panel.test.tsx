@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -902,6 +903,72 @@ describe("the live region", () => {
     ]);
   });
 
+  it("does not tell the search again after a slow start", async () => {
+    vi.useFakeTimers();
+    await mount();
+    const told = watchRegion();
+    await ask();
+    await settle(3000);
+
+    await sendBlocks(startBlock);
+    await sendBlocks(delta("Worn "));
+    await sendBlocks(done("Worn shoes stay."));
+
+    expect(told).toEqual([searching, slowStart, "Worn shoes stay."]);
+  });
+
+  it.each([
+    ["a finished answer", done("Boots too."), "Boots too."],
+    ["a failure", errorBlock("ANSWER_FAILED", "No.", true), "No."],
+  ])("tells %s once while a source is open", async (_, ending, text) => {
+    await mount();
+    await ask("First?");
+    const source = {
+      citationNumber: 1,
+      documentName: "refund-policy.pdf",
+      page: 2,
+      excerpt: "Worn shoes stay.",
+    };
+    await sendBlocks(startBlock, done("Yes [1].", [source]));
+    await ask("Second?");
+    const outside = region();
+    const told = watchRegion();
+    const citation = screen.getByRole("button", { name: /^Source 1/ });
+    citation.focus();
+    fireEvent.click(citation);
+    const dialog = screen.getByRole("dialog");
+    // The page under a modal dialog is inert, so the region is in the dialog.
+    const inside = within(dialog).getByRole("status");
+    expect(inside.textContent).toBe("");
+
+    await sendBlocks(startBlock, ending);
+
+    expect(inside.textContent).toBe(text);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await settle();
+    expect(document.activeElement).toBe(citation);
+    // Not a second time.
+    expect(told.filter((value) => value !== "")).toEqual([]);
+    expect(outside.textContent).toBe("");
+  });
+
+  it("tells nothing again in a source opened after the answer", async () => {
+    await mount();
+    await ask();
+    const source = {
+      citationNumber: 1,
+      documentName: "refund-policy.pdf",
+      page: 2,
+      excerpt: "Worn shoes stay.",
+    };
+    await sendBlocks(startBlock, done("Yes [1].", [source]));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Source 1/ }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("status").textContent).toBe("");
+  });
+
   it("gets the reason of a limit once", async () => {
     await mount();
     const told = watchRegion();
@@ -919,13 +986,11 @@ describe("the focus", () => {
 
   it("goes to the input when the retry button goes under it", async () => {
     await mount();
-    await ask("First?");
+    await ask();
     await lose();
-    type("Second?");
     retryButton()!.focus();
 
-    // Does not move the focus, as a send by other means would not.
-    fireEvent.click(sendButton());
+    await retry();
 
     expect(retryButton()).toBeNull();
     expect(document.activeElement).toBe(input());

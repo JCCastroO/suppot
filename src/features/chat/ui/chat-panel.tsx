@@ -53,9 +53,9 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
   // be lost.
   const focusInput = () => input.current?.focus();
 
-  // The stop and retry buttons can go without the visitor choosing that, as when
-  // an answer ends. The cleanup of the ref still sees the button with the focus.
-  // Nothing scrolls: the visitor may be reading further up.
+  // The stop button goes when the answer ends, which the visitor does not
+  // choose. The cleanup of its ref still sees it with the focus. Nothing
+  // scrolls: the visitor may be reading further up.
   const keepFocus = useCallback(
     (button: HTMLButtonElement | null) => () => {
       if (document.activeElement === button) {
@@ -111,7 +111,7 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Announcer state={state} />
+      <Announcer state={state} active={!source} />
       <FollowNewText text={state.exchanges} />
       {state.exchanges.length > 0 && (
         <ul className="flex flex-col gap-4">
@@ -123,7 +123,6 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
                 exchange={exchange}
                 onSelectSource={setSource}
                 onRetry={index === retryable ? onRetry : undefined}
-                retryRef={keepFocus}
               />
             </li>
           ))}
@@ -194,7 +193,9 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
           always in the page, and never inside a hidden element. */}
       <div ref={containerRef} data-testid="bot-check" />
       {source && (
-        <SourcePanel source={source} onClose={() => setSource(undefined)} />
+        <SourcePanel source={source} onClose={() => setSource(undefined)}>
+          <Announcer state={state} />
+        </SourcePanel>
       )}
     </div>
   );
