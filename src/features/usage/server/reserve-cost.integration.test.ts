@@ -29,6 +29,8 @@ beforeAll(async () => {
   vi.stubEnv("AI_PROVIDER", "fake");
   // Read once by `reserveCost`, and then cached.
   vi.stubEnv("MONTHLY_COST_CAP_USD", "0.005");
+  // Only a question needs it: `reserveCost` is also called by scripts.
+  vi.stubEnv("SESSION_SECRET", "");
 });
 
 afterEach(async () => {
@@ -106,6 +108,14 @@ describe("reserveCost", () => {
       value: { date: "2026-03-09", costMicros: 3 },
     });
     expect(await rows()).toEqual([row("2026-03-09", 1003)]);
+  });
+
+  it("needs no SESSION_SECRET", async () => {
+    expect(process.env.SESSION_SECRET).toBe("");
+
+    await expect(reserveCost(estimateOf(1))).resolves.toMatchObject({
+      ok: true,
+    });
   });
 
   it("uses the configured cap, and allows a total equal to it", async () => {
