@@ -139,10 +139,9 @@ describe("at server start", () => {
     vi.stubEnv("RETRIEVAL_TOP_K", "");
     vi.stubEnv("ADMIN_PASSWORD_HASH", hash);
     vi.stubEnv("SESSION_SECRET", secret);
-    vi.stubEnv(
-      "TURNSTILE_SECRET_KEY",
-      fakeTurnstileEnv.TURNSTILE_SECRET_KEY,
-    );
+    for (const [name, value] of Object.entries(fakeTurnstileEnv)) {
+      vi.stubEnv(name, value);
+    }
   });
 
   afterEach(() => vi.unstubAllEnvs());

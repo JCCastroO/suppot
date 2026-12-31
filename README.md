@@ -30,7 +30,7 @@ Local development uses PostgreSQL with pgvector in Docker (`compose.yaml`).
 3. Apply the migrations: `npm run db:migrate`. It connects with
    `DATABASE_URL_DIRECT`.
 4. Before starting the app, set the two variables of
-   [Admin access](#admin-access) and the one of [Bot check](#bot-check).
+   [Admin access](#admin-access) and the two of [Bot check](#bot-check).
 
 `docker compose down` stops the database and keeps its data.
 `docker compose down -v` also deletes the data.
@@ -166,19 +166,28 @@ it ([ADR 0017](docs/adr/0017-admin-route-protection.md)). Every response gets
 
 The first message of a conversation must pass a Cloudflare Turnstile check, which
 the server verifies with Cloudflare
-([ADR 0024](docs/adr/0024-turnstile-bot-check.md)). It needs one more variable.
-**An `.env.local` from before it needs `TURNSTILE_SECRET_KEY`, or the server
-answers every request with 500.** `npm run build` and the `ingest`, `search` and
-`ai:check` commands do not need it, and no value turns the check off.
+([ADR 0024](docs/adr/0024-turnstile-bot-check.md)). It needs two more variables.
+**An `.env.local` from before them needs `TURNSTILE_SITE_KEY` and
+`TURNSTILE_SECRET_KEY`, or the server answers every request with 500.**
+`npm run build` and the `ingest`, `search` and `ai:check` commands need neither,
+and no value turns the check off.
 
-For local work, use Cloudflare's public test secret that always passes:
+| Variable | Value |
+|---|---|
+| `TURNSTILE_SITE_KEY` | The site key of the widget. It is public and differs per environment ([ADR 0025](docs/adr/0025-turnstile-widget-in-the-browser.md)) |
+| `TURNSTILE_SECRET_KEY` | The secret key of the widget |
+
+For local work, use Cloudflare's public test keys that always pass:
 
 ```bash
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 ```
 
-It accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX`. Until the chat page has
-the widget, send it yourself as `turnstileToken` with the first message:
+A test key works only with a test key, and a real one only with a real one. The
+test secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX`. Until the chat
+page has the widget, send it yourself as `turnstileToken` with the first
+message:
 
 ```bash
 curl -N http://localhost:3000/api/messages \
@@ -273,8 +282,8 @@ conversation.
 It needs no key or `.env.local`: the variables of `.env.example` are emptied,
 except `DATABASE_URL`, which points to that container, and the AI provider is the
 fake. The admin password hash and the session secret are fake values; the tests
-sign in with the password of that fake hash. The Turnstile secret is Cloudflare's
-public test secret, and the tests send the dummy token.
+sign in with the password of that fake hash. The Turnstile keys are Cloudflare's
+public test keys, and the tests send the dummy token.
 
 ## Branch protection
 
