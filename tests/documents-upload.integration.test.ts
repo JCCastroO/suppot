@@ -16,7 +16,7 @@ import { login } from "@/features/access";
 import { searchChunks } from "@/features/knowledge";
 import { createFakeProvider, getAiProvider } from "@/shared/ai";
 import { getDb } from "@/shared/db/client";
-import { documents } from "@/shared/db/schema";
+import { documents, usageDaily } from "@/shared/db/schema";
 import { err } from "@/shared/lib/result";
 
 import { fakeAdminPassword, signInAdminEnv } from "./support/admin-env";
@@ -72,6 +72,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await getDb().delete(documents);
+  await getDb().delete(usageDaily);
   vi.unstubAllEnvs();
 });
 
@@ -202,6 +203,8 @@ const messages = {
   PROCESSING_TIMEOUT:
     "Processing took too long. Try again, or split the file.",
   INTERNAL_ERROR: "Something went wrong. Try again.",
+  DEMO_PAUSED:
+    "The monthly budget has been reached. Uploads are available again next month.",
 };
 
 type Code = keyof typeof messages;
@@ -476,6 +479,24 @@ describe("a failure during the import", () => {
     await expectRefusal(await upload(), 409, "DOCUMENT_DELETED");
 
     expect(await rows()).toEqual([]);
+  });
+
+  it("returns 503 DEMO_PAUSED at the monthly cap", async () => {
+    await getDb()
+      .insert(usageDaily)
+      .values({
+        date: new Date().toISOString().slice(0, 10),
+        subject: "global",
+        costMicros: 3_000_000,
+      });
+    const embed = vi.spyOn(getAiProvider(), "embed");
+
+    await expectRefusal(await upload(), 503, "DEMO_PAUSED");
+
+    expect(embed).not.toHaveBeenCalled();
+    expect(await rows()).toMatchObject([
+      { status: "failed", errorCode: "DEMO_PAUSED" },
+    ]);
   });
 
   it("returns EMBEDDING_FAILED when the provider fails", async () => {

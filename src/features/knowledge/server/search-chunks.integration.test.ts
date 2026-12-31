@@ -7,7 +7,7 @@ import {
   type AiProvider,
 } from "@/shared/ai";
 import { getDb, getPool } from "@/shared/db/client";
-import { chunks, documents } from "@/shared/db/schema";
+import { chunks, documents, usageDaily } from "@/shared/db/schema";
 import { ok } from "@/shared/lib/result";
 
 import { createTestDatabase } from "../../../../tests/support/database";
@@ -422,5 +422,25 @@ describe("logs", () => {
         durationMs: expect.any(Number),
       }),
     ]);
+  });
+});
+
+describe("the monthly cap", () => {
+  it("is neither checked nor counted by searchChunks", async () => {
+    // Above the default cap of $3.
+    await getDb()
+      .insert(usageDaily)
+      .values({
+        date: new Date().toISOString().slice(0, 10),
+        subject: "global",
+        costMicros: 4_000_000,
+      });
+    const before = await getDb().select().from(usageDaily);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    const result = await searchChunks("a question");
+
+    expect(result.ok).toBe(true);
+    expect(await getDb().select().from(usageDaily)).toEqual(before);
   });
 });

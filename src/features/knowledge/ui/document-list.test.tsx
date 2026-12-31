@@ -148,6 +148,16 @@ describe("DocumentList", () => {
     expect(item().textContent).toContain(documentMessages[errorCode]);
   });
 
+  it("says that the monthly budget is reached", async () => {
+    answerWith(listed({ status: "failed", errorCode: "DEMO_PAUSED" }));
+
+    await show();
+
+    expect(item().textContent).toContain(
+      "The monthly budget has been reached. Uploads are available again next month.",
+    );
+  });
+
   it.each(["SOMETHING_NEW", "toString", null])(
     "shows the generic message for the code %s",
     async (errorCode) => {

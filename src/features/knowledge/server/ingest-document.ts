@@ -3,6 +3,7 @@
 
 import { setTimeout as nextTimers } from "node:timers/promises";
 
+import { reserveCost, settleUsage } from "@/features/usage";
 import { getAiProvider, type AiProvider } from "@/shared/ai";
 import { logger } from "@/shared/lib/logger";
 import { err, type Result } from "@/shared/lib/result";
@@ -24,7 +25,8 @@ export type IngestErrorCode =
   | "NO_TEXT_FOUND"
   | "PROCESSING_BUSY"
   | "EMBEDDING_FAILED"
-  | "DOCUMENT_DELETED";
+  | "DOCUMENT_DELETED"
+  | "DEMO_PAUSED";
 
 export type IngestInput = { name: string; bytes: Uint8Array };
 
@@ -82,6 +84,11 @@ async function readAndSave(
   stats.chunkCount = chunks.length;
   stats.tokenCount = tokenCount;
 
+  // Twice the count: a margin for repeated batches and for the rougher count of
+  // the fake provider (ADR 0023). At the cap, no call is made.
+  const reserved = await reserveCost({ embeddingTokens: 2 * tokenCount });
+  if (!reserved.ok) return reserved;
+
   // No transaction is open around this call.
   start = performance.now();
   const embedded = await provider.embed(
@@ -97,6 +104,9 @@ async function readAndSave(
   }
   const { vectors, usage } = embedded.value;
   stats.inputTokens = usage.inputTokens;
+  // Before anything that can stop the import: the call is already billed. A
+  // failed call keeps its reservation, because its usage is unknown.
+  await settleUsage(reserved.value, { embeddingTokens: usage.inputTokens });
 
   // Lets a deadline that is already due fire: chunking does not yield.
   await nextTimers(0);

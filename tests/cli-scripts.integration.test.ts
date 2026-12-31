@@ -61,6 +61,7 @@ afterEach(async () => {
   unlinkSync(join(folder, "src"));
   rmSync(folder, { recursive: true, force: true });
   await query("DELETE FROM documents");
+  await query("DELETE FROM usage_daily");
 });
 
 async function query<Row>(statement: string): Promise<Row[]> {
@@ -93,7 +94,7 @@ function run(
   // Nothing of this process reaches the script, least of all a real database.
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(DATABASE_|AI_|OPENAI_|RETRIEVAL_|ADMIN_|SESSION_)/.test(name),
+      ([name]) => !/^(DATABASE_|AI_|OPENAI_|RETRIEVAL_|MONTHLY_|ADMIN_|SESSION_)/.test(name),
     ),
   );
 
@@ -230,6 +231,25 @@ describe("npm run ingest", { timeout: 60_000 }, () => {
     expect(stderr).toBe("Import failed: NOT_A_PDF. The file is not a PDF.\n");
     expect(printed(stdout)).toEqual([]);
     expect(status).toBe(1);
+  });
+
+  it("prints DEMO_PAUSED and fails at the monthly cap", async () => {
+    // The default cap of $3, on the UTC day.
+    await query(
+      `INSERT INTO usage_daily (date, subject, cost_micros)
+       VALUES ((now() AT TIME ZONE 'UTC')::date, 'global', 3000000)`,
+    );
+
+    const { status, stdout, stderr } = run("ingest", [demo(names[0])]);
+
+    expect(stderr).toBe(
+      "Import failed: DEMO_PAUSED. The demo has reached its monthly budget. It will be back next month.\n",
+    );
+    expect(printed(stdout)).toEqual([]);
+    expect(status).toBe(1);
+    expect(await query("SELECT status, error_code FROM documents")).toEqual([
+      { status: "failed", error_code: "DEMO_PAUSED" },
+    ]);
   });
 
   it("prints the error code of an import that fails halfway", async () => {

@@ -7,7 +7,7 @@ import { type ErrorCode, errorResponse } from "@/shared/lib/errors";
 import { maxPdfBytes } from "./document-limits";
 import { documentMessages } from "./document-messages";
 
-// The table of issue #62.
+// The table of issue #62, and DEMO_PAUSED of issue #103.
 const uploadErrors: [keyof typeof documentMessages, number, string][] = [
   ["INVALID_INPUT", 400, "Choose a PDF file to upload."],
   ["NOT_A_PDF", 415, "This file isn't a PDF. Choose a PDF file."],
@@ -45,6 +45,11 @@ const uploadErrors: [keyof typeof documentMessages, number, string][] = [
     "EMBEDDING_FAILED",
     502,
     "We couldn't process this document right now. Try again.",
+  ],
+  [
+    "DEMO_PAUSED",
+    503,
+    "The monthly budget has been reached. Uploads are available again next month.",
   ],
   [
     "PROCESSING_TIMEOUT",
