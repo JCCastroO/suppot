@@ -483,7 +483,7 @@ describe("npm run eval", { timeout: 90_000 }, () => {
       "--heldout",
     ]);
 
-    expect(stderr).toMatch(/^Usage:\n {2}npm run eval /);
+    expect(stderr).toMatch(/^Usage .*\n {2}npm run eval /);
     expect(printed).toEqual([]);
     expect(status).toBe(1);
     expect(reportNames()).toEqual([]);
@@ -545,6 +545,23 @@ describe("npm run eval", { timeout: 90_000 }, () => {
     expect(printed).toEqual([]);
     expect(status).toBe(1);
   });
+
+  it.each(["held_out", "label", "render"])(
+    "starts no run when npm kept the %s option",
+    async (option) => {
+      // As npm 11 does for an option without "--".
+      vi.stubEnv(`npm_config_${option}`, "true");
+
+      const { status, stderr, printed } = evaluate();
+      vi.unstubAllEnvs();
+
+      expect(stderr).toMatch(/^Usage \(the options go after --/);
+      expect(printed).toEqual([]);
+      expect(status).toBe(1);
+      expect(reportNames()).toEqual([]);
+      expect(await count("conversations")).toBe(0);
+    },
+  );
 
   it.each(["127.0.0.1", "[::1]"])("tries to connect to %s", (host) => {
     const { status, stderr, output } = evaluate(

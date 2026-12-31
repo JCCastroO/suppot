@@ -127,7 +127,7 @@ function render(file: string): boolean {
 }
 
 runCommand(async () => {
-  const command = readOptions(process.argv.slice(2));
+  const command = readOptions(process.argv.slice(2), process.env);
   if (!command) {
     console.error(usage);
     return false;

@@ -32,6 +32,16 @@ describe("the options of npm run eval", () => {
     });
   });
 
+  // As npm 11 sets them for an option without "--".
+  it.each([
+    ["npm_config_held_out", "true"],
+    ["npm_config_held_out", ""],
+    ["npm_config_label", "x"],
+    ["npm_config_render", "a.json"],
+  ])("refuses to run when npm kept an option: %s=%j", (name, value) => {
+    expect(readOptions([], { [name]: value })).toBeUndefined();
+  });
+
   it.each([
     [["--unknown"]],
     [["--help"]],

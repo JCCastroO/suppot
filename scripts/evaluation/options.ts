@@ -3,7 +3,7 @@
 import { parseArgs } from "node:util";
 
 export const usage = [
-  "Usage:",
+  "Usage (the options go after --, or npm keeps them):",
   "  npm run eval -- [--held-out] [--label <label>]",
   "  npm run eval -- --render <report.json>",
   "",
@@ -16,8 +16,19 @@ export type Command =
   | { kind: "run"; heldOut: boolean; label: string }
   | { kind: "render"; file: string };
 
+// Without "--", npm keeps an option and sets one of these, to "" for
+// `--held-out=false`. A normal run would start.
+const keptByNpm = ["held_out", "label", "render"].map(
+  (option) => `npm_config_${option}`,
+);
+
 /** Nothing when the arguments are not a use of the command. */
-export function readOptions(args: string[]): Command | undefined {
+export function readOptions(
+  args: string[],
+  env: Record<string, string | undefined> = {},
+): Command | undefined {
+  if (keptByNpm.some((name) => env[name] !== undefined)) return undefined;
+
   let values;
   try {
     ({ values } = parseArgs({
