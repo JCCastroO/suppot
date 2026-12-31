@@ -13,7 +13,11 @@ describe("the usage configuration", () => {
   it.each<Record<string, string>>([{}, { MONTHLY_COST_CAP_USD: "" }])(
     "caps a month at 3 dollars by default: %o",
     (env) => {
-      expect(parse(env)).toMatchObject({ monthlyCostCapMicros: 3_000_000 });
+      expect(parse(env)).toEqual({
+        monthlyCostCapMicros: 3_000_000,
+        visitorDailyLimit: 20,
+        ipDailyLimit: 60,
+      });
     },
   );
 
@@ -30,8 +34,10 @@ describe("the usage configuration", () => {
     ["1.005", 1_005_000],
     ["1000000", 1_000_000_000_000],
   ])("reads %s as %i millionths", (value, micros) => {
-    expect(parse({ MONTHLY_COST_CAP_USD: value })).toMatchObject({
+    expect(parse({ MONTHLY_COST_CAP_USD: value })).toEqual({
       monthlyCostCapMicros: micros,
+      visitorDailyLimit: 20,
+      ipDailyLimit: 60,
     });
   });
 
