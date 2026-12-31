@@ -3,7 +3,11 @@
 import { maxChunkTokens } from "@/features/knowledge";
 import type { CostEstimate } from "@/features/usage";
 
-import { buildAnswerPrompt, historyLimit, maxOutputTokens } from "./answer-prompt";
+import {
+  buildAnswerPrompt,
+  historyLimit,
+  maxOutputTokens,
+} from "./answer-prompt";
 import { maxQuestionLength } from "./read-question";
 
 /** For what the API adds around the messages. */

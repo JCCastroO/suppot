@@ -1,6 +1,7 @@
 export {
   openAnswer,
   writeAnswer,
+  type Asker,
   type ChatEvent,
   type ChatSource,
   type OpenedAnswer,

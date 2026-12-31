@@ -3,6 +3,7 @@
 
 import { after } from "next/server";
 
+import { clientIp } from "@/shared/lib/client-ip";
 import { errorResponse } from "@/shared/lib/errors";
 
 import {
@@ -93,8 +94,14 @@ export async function postMessage(request: Request): Promise<Response> {
     visitorId = await issueVisitorId();
   }
 
-  const opened = await openAnswer({ visitorId, question, conversationId });
-  if (!opened.ok) return conversationNotFound();
+  // Always a visitor, whatever the request holds: only a script may skip the
+  // daily limits.
+  const opened = await openAnswer({
+    asker: { kind: "visitor", visitorId, ip: clientIp(request.headers) },
+    question,
+    conversationId,
+  });
+  if (!opened.ok) return errorResponse(opened.error);
 
   return streamAnswer(opened.value, request.signal);
 }

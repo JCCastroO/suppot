@@ -15,11 +15,13 @@ import {
 import {
   createFakeProvider,
   getAiProvider,
+  prices,
   type AiErrorCode,
   type AiProvider,
   type AnswerInput,
   type FakeProviderOptions,
 } from "@/shared/ai";
+import { getAiConfig } from "@/shared/config";
 import { getDb } from "@/shared/db/client";
 import {
   chunks,
@@ -27,12 +29,15 @@ import {
   documents,
   messages,
   messageSources,
+  usageDaily,
 } from "@/shared/db/schema";
 
+import { fakeAdminEnv } from "../../../../tests/support/admin-env";
 import { createTestDatabase } from "../../../../tests/support/database";
 import { closePool } from "../../../../tests/support/pool";
 import { openAnswer, writeAnswer, type ChatEvent } from "../index";
 import { saveReply } from "./conversations";
+import { estimateAnswerCost } from "./estimate-answer-cost";
 
 // The whole answer against real pgvector, with the fake provider.
 
@@ -55,6 +60,15 @@ beforeAll(async () => {
   // Empty counts as unset, so that the defaults apply.
   vi.stubEnv("RETRIEVAL_TOP_K", "");
   vi.stubEnv("RETRIEVAL_MIN_SIMILARITY", "");
+  // The IP address is stored as an HMAC with a key derived from it.
+  vi.stubEnv("SESSION_SECRET", fakeAdminEnv.SESSION_SECRET);
+  // The cost of a reservation has the price of the configured models.
+  vi.stubEnv("AI_PROVIDER", "fake");
+  vi.stubEnv("OPENAI_ANSWER_MODEL", "");
+  vi.stubEnv("OPENAI_EMBEDDING_MODEL", "");
+  vi.stubEnv("MONTHLY_COST_CAP_USD", "");
+  vi.stubEnv("VISITOR_DAILY_LIMIT", "");
+  vi.stubEnv("IP_DAILY_LIMIT", "");
 });
 
 /** What the answer model was sent, one entry per call. */
@@ -92,6 +106,8 @@ afterEach(async () => {
   // Chunks, messages and sources go with their parents.
   await getDb().delete(documents);
   await getDb().delete(conversations);
+  // All questions of this file share one IP address, which has a daily limit.
+  await getDb().delete(usageDaily);
 });
 
 afterAll(async () => {
@@ -103,6 +119,9 @@ afterAll(async () => {
 const visitor = "0b7e6a52-5f0e-4a1f-9d55-3c1f2a9b8e10";
 const otherVisitor = "5a1c9e3d-7b42-4f08-a6d1-92e4c0b7f315";
 const unknownId = "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d";
+
+const asVisitor = (visitorId: string) =>
+  ({ kind: "visitor", visitorId, ip: "unknown" }) as const;
 
 // The fake's vectors are similar for texts that share words.
 const question = "secret refunds take how many days";
@@ -147,7 +166,10 @@ async function addDocument(
 }
 
 async function open(text = question) {
-  const opened = await openAnswer({ visitorId: visitor, question: text });
+  const opened = await openAnswer({
+    asker: asVisitor(visitor),
+    question: text,
+  });
   if (!opened.ok) throw new Error(opened.error.code);
   return opened.value;
 }
@@ -218,7 +240,7 @@ const internalError = {
 
 describe("openAnswer", () => {
   it("saves the question and returns the three ids", async () => {
-    const result = await openAnswer({ visitorId: visitor, question });
+    const result = await openAnswer({ asker: asVisitor(visitor), question });
 
     const [saved, ...rest] = await storedMessages();
     expect(rest).toEqual([]);
@@ -230,6 +252,10 @@ describe("openAnswer", () => {
         questionId: saved.id,
         replyId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/),
         question,
+        reservation: {
+          date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          costMicros: expect.any(Number),
+        },
       },
     });
     expect(result.ok && result.value.replyId).not.toBe(saved.id);
@@ -239,7 +265,7 @@ describe("openAnswer", () => {
     const first = await open();
 
     const result = await openAnswer({
-      visitorId: visitor,
+      asker: asVisitor(visitor),
       conversationId: first.conversationId,
       question: "And then?",
     });
@@ -260,7 +286,7 @@ describe("openAnswer", () => {
     const before = await storedMessages();
 
     const result = await openAnswer({
-      visitorId: asker,
+      asker: asVisitor(asker),
       conversationId: id ?? first.conversationId,
       question: "And then?",
     });
@@ -268,6 +294,109 @@ describe("openAnswer", () => {
     expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await storedMessages()).toEqual(before);
     expect(await getDb().select().from(conversations)).toHaveLength(1);
+  });
+});
+
+const usageRows = () =>
+  getDb().select().from(usageDaily).orderBy(asc(usageDaily.subject));
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** The cost of an estimate, with the prices of the configured models. */
+function costOf(isFollowUp: boolean) {
+  const { embeddingTokens, inputTokens, outputTokens } = estimateAnswerCost({
+    question,
+    isFollowUp,
+    topK: 5,
+  });
+  const { OPENAI_ANSWER_MODEL, OPENAI_EMBEDDING_MODEL } = getAiConfig();
+  const { input, output } = prices.answer[OPENAI_ANSWER_MODEL];
+  const embedding = prices.embedding[OPENAI_EMBEDDING_MODEL].input;
+
+  return Math.ceil(
+    (inputTokens! * input +
+      outputTokens! * output +
+      embeddingTokens * embedding) /
+      1_000_000,
+  );
+}
+
+describe("the reservation of openAnswer", () => {
+  it("is the worst case of a first question, then of a follow-up", async () => {
+    const first = await open();
+    const second = await openAnswer({
+      asker: asVisitor(visitor),
+      conversationId: first.conversationId,
+      question,
+    });
+
+    expect(costOf(true)).toBeGreaterThan(costOf(false));
+    expect(first.reservation).toEqual({
+      date: today(),
+      costMicros: costOf(false),
+    });
+    expect(second).toMatchObject({
+      ok: true,
+      value: { reservation: { costMicros: costOf(true) } },
+    });
+    expect((await usageRows()).map((row) => row.costMicros)).toContain(
+      costOf(false) + costOf(true),
+    );
+  });
+
+  const asEvaluation = () =>
+    openAnswer({
+      asker: { kind: "evaluation", visitorId: visitor },
+      question,
+    });
+
+  it("counts no question for the evaluation", async () => {
+    const result = await asEvaluation();
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { reservation: { costMicros: costOf(false) } },
+    });
+    expect(await usageRows()).toEqual([
+      expect.objectContaining({
+        subject: "global",
+        questions: 0,
+        costMicros: costOf(false),
+      }),
+    ]);
+  });
+
+  it("ignores the daily limit for the evaluation, not for a visitor", async () => {
+    await getDb()
+      .insert(usageDaily)
+      .values({ date: today(), subject: `visitor:${visitor}`, questions: 20 });
+
+    const refused = await openAnswer({
+      asker: asVisitor(visitor),
+      question,
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: "VISITOR_LIMIT" },
+    });
+    expect(await storedMessages()).toEqual([]);
+    expect(await asEvaluation()).toMatchObject({ ok: true });
+  });
+
+  it("refuses the evaluation at the cap and saves nothing", async () => {
+    await getDb()
+      .insert(usageDaily)
+      .values({ date: today(), subject: "global", costMicros: 3_000_000 });
+    const before = await usageRows();
+
+    expect(await asEvaluation()).toMatchObject({
+      ok: false,
+      error: { code: "DEMO_PAUSED" },
+    });
+    expect(await storedMessages()).toEqual([]);
+    expect(await getDb().select().from(conversations)).toEqual([]);
+    expect(await usageRows()).toEqual(before);
   });
 });
 
@@ -442,7 +571,7 @@ describe("a follow-up question", () => {
     return async (text: string, options: FakeProviderOptions = answered) => {
       useProvider(options);
       const opened = await openAnswer({
-        visitorId: visitor,
+        asker: asVisitor(visitor),
         conversationId,
         question: text,
       });

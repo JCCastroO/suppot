@@ -26,6 +26,7 @@ import { closePool } from "../../../../tests/support/pool";
 import type { Source } from "./check-answer";
 import {
   addQuestion,
+  ownsConversation,
   findExchanges,
   saveReply,
   startConversation,
@@ -57,11 +58,6 @@ const visitor = "0b7e6a52-5f0e-4a1f-9d55-3c1f2a9b8e10";
 const otherVisitor = "5a1c9e3d-7b42-4f08-a6d1-92e4c0b7f315";
 const unknownId = "7d9f3c1a-2b4e-4f6a-8c0d-1e2f3a4b5c6d";
 const replyId = "c2b8a4f0-1d63-4e97-b5a2-8f0c6d39e714";
-
-const notFound = {
-  ok: false,
-  error: { code: "NOT_FOUND", message: expect.any(String) },
-};
 
 const storedConversations = () => getDb().select().from(conversations);
 const storedMessages = () =>
@@ -144,14 +140,36 @@ describe("startConversation", () => {
   });
 });
 
-describe("addQuestion", () => {
-  it("adds a question to the visitor's conversation", async () => {
+describe("ownsConversation", () => {
+  it("is true for the visitor's conversation", async () => {
     const { conversationId } = await ask();
 
-    const result = await addQuestion(conversationId, visitor, "And then?");
+    expect(await ownsConversation(conversationId, visitor)).toBe(true);
+  });
+
+  it.each([
+    ["another visitor", undefined, otherVisitor],
+    ["an unknown id", unknownId, visitor],
+    ["an id that is no UUID", "not-a-uuid", visitor],
+  ])("is false and writes nothing for %s", async (_, id, asker) => {
+    const { conversationId } = await ask();
+    const before = await storedMessages();
+
+    expect(await ownsConversation(id ?? conversationId, asker)).toBe(false);
+
+    expect(await storedMessages()).toEqual(before);
+    expect(await storedConversations()).toHaveLength(1);
+  });
+});
+
+describe("addQuestion", () => {
+  it("adds a question to the conversation and returns its id", async () => {
+    const { conversationId } = await ask();
+
+    const questionId = await addQuestion(conversationId, "And then?");
 
     const [, added] = await storedMessages();
-    expect(result).toEqual({ ok: true, value: added.id });
+    expect(questionId).toBe(added.id);
     expect(added).toMatchObject({
       conversationId,
       role: "user",
@@ -159,30 +177,6 @@ describe("addQuestion", () => {
       outcome: null,
       replyToId: null,
     });
-  });
-
-  it.each([
-    ["another visitor", undefined, otherVisitor],
-    ["an unknown id", unknownId, visitor],
-    ["an id that is no UUID", "not-a-uuid", visitor],
-  ])("returns NOT_FOUND and writes nothing for %s", async (_, id, asker) => {
-    const { conversationId } = await ask();
-    const before = await storedMessages();
-
-    expect(await addQuestion(id ?? conversationId, asker, "And then?")).toEqual(
-      notFound,
-    );
-
-    expect(await storedMessages()).toEqual(before);
-    expect(await storedConversations()).toHaveLength(1);
-  });
-
-  it("gives the same result for another visitor's id and an unknown one", async () => {
-    const { conversationId } = await ask();
-
-    expect(await addQuestion(conversationId, otherVisitor, "Mine?")).toEqual(
-      await addQuestion(unknownId, otherVisitor, "Mine?"),
-    );
   });
 });
 
@@ -218,16 +212,15 @@ describe("saveReply", () => {
 
   it("links each reply to its question, whatever the order of the saves", async () => {
     const { conversationId, questionId } = await ask();
-    const second = await addQuestion(conversationId, visitor, "Stop. Why?");
-    if (!second.ok) throw new Error(second.error.code);
+    const second = await addQuestion(conversationId, "Stop. Why?");
 
-    await saveReply(reply(second.value, [], unknownId));
+    await saveReply(reply(second, [], unknownId));
     await saveReply(reply(questionId));
 
     const stored = await storedMessages();
     expect(
       Object.fromEntries(stored.map((row) => [row.id, row.replyToId])),
-    ).toMatchObject({ [unknownId]: second.value, [replyId]: questionId });
+    ).toMatchObject({ [unknownId]: second, [replyId]: questionId });
   });
 
   it("is refused by the database for a second reply to a question", async () => {
@@ -573,7 +566,7 @@ describe("logs", () => {
 
     await ask("secret question\u0000").catch(log);
     const { conversationId, questionId } = await ask("secret question");
-    await addQuestion(conversationId, visitor, "secret\u0000").catch(log);
+    await addQuestion(conversationId, "secret\u0000").catch(log);
     const secret = { ...source(chunkIds[0]), excerpt: "secret excerpt" };
     await saveReply({
       ...reply(questionId, [secret, secret]),

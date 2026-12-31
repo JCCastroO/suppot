@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { maxChunkTokens, type RetrievedChunk } from "@/features/knowledge";
 
-import { buildAnswerPrompt, historyLimit, maxOutputTokens } from "./answer-prompt";
+import {
+  buildAnswerPrompt,
+  historyLimit,
+  maxOutputTokens,
+} from "./answer-prompt";
 import { estimateAnswerCost } from "./estimate-answer-cost";
 import { maxQuestionLength } from "./read-question";
 
