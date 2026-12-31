@@ -42,16 +42,34 @@ export const startEvent: [string, object] = [
 ];
 const deltaEvent: [string, object] = ["delta", { text: partialText }];
 
-/** To be called before the page is opened. */
+/** What the replaced `fetch` keeps, on `window`. */
+type Controlled = {
+  /** The bodies of the requests, in the order sent. */
+  sentMessages: object[];
+  /** Adds an event to the latest stream that is held open. */
+  addEvent: (name: string, data: object) => void;
+};
+
+/**
+ * To be called before the page is opened. Each request gets the next answer,
+ * and every one after the last gets the last.
+ */
 export async function controlAnswer(
   page: Page,
-  answer: ControlledAnswer,
+  ...answers: ControlledAnswer[]
 ): Promise<void> {
-  await page.addInitScript((answer: ControlledAnswer) => {
+  await page.addInitScript((answers: ControlledAnswer[]) => {
     const realFetch = window.fetch.bind(window);
+    const controlled = window as unknown as Controlled;
+    controlled.sentMessages = [];
 
     window.fetch = async (input, init) => {
       if (input !== "/api/messages") return realFetch(input, init);
+
+      const sent = controlled.sentMessages.push(
+        JSON.parse(init!.body as string),
+      );
+      const answer = answers[Math.min(sent, answers.length) - 1];
 
       // As the real `fetch`: an abort ends the wait and breaks the body.
       const signal = init!.signal!;
@@ -69,18 +87,31 @@ export async function controlAnswer(
 
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
-          for (const [name, data] of answer.events) {
+          const add = (name: string, data: object) => {
             const block = `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
             controller.enqueue(new TextEncoder().encode(block));
-          }
-          if (answer.open) onAbort((reason) => controller.error(reason));
-          else controller.close();
+          };
+          for (const [name, data] of answer.events) add(name, data);
+
+          if (answer.open) {
+            controlled.addEvent = add;
+            onAbort((reason) => controller.error(reason));
+          } else controller.close();
         },
       });
       return new Response(body);
     };
-  }, answer);
+  }, answers);
 }
+
+export const sentMessages = (page: Page) =>
+  page.evaluate(() => (window as unknown as Controlled).sentMessages);
+
+export const addEvent = (page: Page, name: string, data: object) =>
+  page.evaluate(
+    ([name, data]) => (window as unknown as Controlled).addEvent(name, data),
+    [name, data] as const,
+  );
 
 /** Opens `/` once it can be used: its effect has added the Turnstile script. */
 export async function openChat(page: Page): Promise<void> {
@@ -143,15 +174,19 @@ const answers: Record<Exclude<ChatState, "empty">, ControlledAnswer> = {
   "connection lost": { kind: "stream", events: [startEvent, deltaEvent] },
 };
 
+/** A paragraph on the screen, not the same text in the live region. */
+export const onScreen = (page: Page, text: string) =>
+  page.locator("main p:not([role=status] *)").filter({ hasText: text });
+
 /** What shows that the chat has reached the state. */
 const signOf: Record<ChatState, (page: Page) => Promise<void>> = {
   empty: (page) =>
     expect(page.getByRole("button", { name: heldQuestion })).toBeEnabled(),
   searching: (page) =>
-    expect(page.getByText("Searching the documents...")).toBeVisible(),
+    expect(onScreen(page, "Searching the documents...")).toBeVisible(),
   "slow start": (page) =>
     expect(
-      page.getByText("Waking up the demo. This can take a few seconds."),
+      onScreen(page, "Waking up the demo. This can take a few seconds."),
     ).toBeVisible(),
   streaming: async (page) => {
     await expect(page.getByRole("listitem")).toContainText(partialText);
@@ -166,18 +201,16 @@ const signOf: Record<ChatState, (page: Page) => Promise<void>> = {
       page.getByRole("link", { name: "support@northwind-outfitters.example" }),
     ).toBeVisible(),
   "limit reached": async (page) => {
-    await expect(page.getByText(limitMessage)).toBeVisible();
+    await expect(onScreen(page, limitMessage)).toBeVisible();
     await expect(
       page.getByRole("textbox", { name: "Your question" }),
     ).toBeDisabled();
   },
   "connection lost": async (page) => {
     await expect(
-      page.getByText("Connection lost. This answer is incomplete."),
+      onScreen(page, "Connection lost. This answer is incomplete."),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Try again" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   },
 };
 

@@ -31,9 +31,7 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
       return <p>{chatTexts.slowStart}</p>;
     case "streaming":
     case "answered":
-      return (
-        <AnswerText answer={exchange} onSelectSource={onSelectSource} />
-      );
+      return <AnswerText answer={exchange} onSelectSource={onSelectSource} />;
     case "stopped":
     case "connection-lost":
       return (

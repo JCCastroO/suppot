@@ -8,15 +8,18 @@ import {
   type SubmitEvent,
   useCallback,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
 import type { ChatSource } from "../chat-events";
 import { maxQuestionLength } from "../question-limits";
+import { Announcer } from "./announcer";
 import { canRetry, isRunning } from "./chat-state";
 import { chatTexts } from "./chat-texts";
 import { ExchangeAnswer } from "./exchange-answer";
+import { FollowNewText } from "./follow-new-text";
 import { SourcePanel } from "./source-panel";
 import { useChat } from "./use-chat";
 import { useTurnstile } from "./use-turnstile";
@@ -29,6 +32,7 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
   const [source, setSource] = useState<ChatSource>();
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const inputId = useId();
   const tooLongId = useId();
   const limitId = useId();
@@ -50,13 +54,24 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
   const focusInput = () => input.current?.focus();
 
   // The stop button goes when the answer ends, which the visitor does not
-  // choose. The cleanup of its ref still sees it with the focus.
+  // choose. The cleanup of its ref still sees it with the focus. Nothing
+  // scrolls: the visitor may be reading further up.
   const keepFocus = useCallback(
     (button: HTMLButtonElement | null) => () => {
-      if (document.activeElement === button) input.current?.focus();
+      if (document.activeElement === button) {
+        input.current?.focus({ preventScroll: true });
+      }
     },
     [],
   );
+
+  // A limit disables the input, which cannot keep the focus. The form takes it:
+  // its name is short, so the reason is still told only once.
+  useLayoutEffect(() => {
+    if (limited && document.activeElement === input.current) {
+      form.current?.focus({ preventScroll: true });
+    }
+  }, [limited]);
 
   function submit() {
     // Refused while a request runs: the text stays for later.
@@ -96,6 +111,8 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <Announcer state={state} active={!source} />
+      <FollowNewText text={state.exchanges} />
       {state.exchanges.length > 0 && (
         <ul className="flex flex-col gap-4">
           {state.exchanges.map((exchange, index) => (
@@ -127,11 +144,14 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
           ))}
         </div>
       )}
-      {/* Always in the page, so that screen readers announce the reason. */}
-      <p id={limitId} role="status">
-        {state.limitReason}
-      </p>
-      <form onSubmit={onSubmit} className="flex flex-col items-start gap-2">
+      <p id={limitId}>{state.limitReason}</p>
+      <form
+        ref={form}
+        aria-label={chatTexts.questionForm}
+        tabIndex={limited ? -1 : undefined}
+        onSubmit={onSubmit}
+        className="flex flex-col items-start gap-2"
+      >
         <label htmlFor={inputId}>{chatTexts.questionLabel}</label>
         <textarea
           ref={input}
@@ -173,7 +193,9 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
           always in the page, and never inside a hidden element. */}
       <div ref={containerRef} data-testid="bot-check" />
       {source && (
-        <SourcePanel source={source} onClose={() => setSource(undefined)} />
+        <SourcePanel source={source} onClose={() => setSource(undefined)}>
+          <Announcer state={state} />
+        </SourcePanel>
       )}
     </div>
   );
