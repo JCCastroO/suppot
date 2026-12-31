@@ -8,8 +8,10 @@ import {
   heldQuestion,
   holdChatState,
   limitMessage,
+  onScreen,
   openChat,
   partialText,
+  sentMessages,
   startEvent,
 } from "../support/chat-states";
 import { resetDatabase } from "../support/e2e-database";
@@ -18,8 +20,7 @@ import { resetDatabase } from "../support/e2e-database";
 
 const input = (page: Page) =>
   page.getByRole("textbox", { name: "Your question" });
-const retry = (page: Page) =>
-  page.getByRole("button", { name: "Try again" });
+const retry = (page: Page) => page.getByRole("button", { name: "Try again" });
 const botCheckFailed =
   "We couldn't verify your request. Reload the page and try again.";
 // The server's answer when no document covers the question, as here.
@@ -41,9 +42,7 @@ test("a limit disables the input and the suggestions", async ({ page }) => {
   await expect(input(page)).toBeDisabled();
   await expect(input(page)).toHaveAccessibleDescription(limitMessage);
   await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: heldQuestion }),
-  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: heldQuestion })).toBeDisabled();
   await expect(retry(page)).toHaveCount(0);
 });
 
@@ -53,7 +52,7 @@ test("a stopped answer keeps its text and offers a retry", async ({ page }) => {
   await page.getByRole("button", { name: "Stop" }).click();
 
   await expect(page.getByRole("listitem")).toContainText(partialText);
-  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(onScreen(page, "Stopped")).toBeVisible();
   await expect(retry(page)).toBeVisible();
   await expectNoSeriousViolations(page);
 });
@@ -70,14 +69,16 @@ test("an error that can be retried is retried with the keyboard", async ({
     ],
   });
   await askSuggestion(page);
-  await expect(page.getByText(message)).toBeVisible();
+  const failure = onScreen(page, message);
+  await expect(failure).toBeVisible();
   await expectNoSeriousViolations(page);
 
   await retry(page).focus();
   await page.keyboard.press("Enter");
 
   await expect(input(page)).toBeFocused();
-  await expect(page.getByText(message)).toBeVisible();
+  await expect.poll(() => sentMessages(page)).toHaveLength(2);
+  await expect(failure).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(1);
 });
 
@@ -130,14 +131,14 @@ test("a blocked bot check script is reported, and a retry works", async ({
 
   await page.getByRole("button", { name: heldQuestion }).click();
 
-  await expect(page.getByText(botCheckFailed)).toBeVisible();
+  await expect(onScreen(page, botCheckFailed)).toBeVisible();
   await expect(page.getByRole("listitem")).toContainText(heldQuestion);
   await expectNoSeriousViolations(page);
 
   await page.unroute(cloudflare);
   await retry(page).click();
 
-  await expect(page.getByText(notFound)).toBeVisible({ timeout: 20_000 });
+  await expect(onScreen(page, notFound)).toBeVisible({ timeout: 20_000 });
 });
 
 test("an expired conversation is retried in a new one", async ({
@@ -147,7 +148,7 @@ test("an expired conversation is retried in a new one", async ({
   await resetDatabase();
   await openChat(page);
   await page.getByRole("button", { name: heldQuestion }).click();
-  await expect(page.getByText(notFound)).toBeVisible({ timeout: 20_000 });
+  await expect(onScreen(page, notFound)).toBeVisible({ timeout: 20_000 });
 
   // Without its cookie, the visitor no longer owns the conversation.
   await context.clearCookies();
@@ -155,7 +156,8 @@ test("an expired conversation is retried in a new one", async ({
   await page.keyboard.press("Enter");
 
   await expect(
-    page.getByText(
+    onScreen(
+      page,
       "This conversation has expired. Try again to start a new one.",
     ),
   ).toBeVisible();
@@ -168,5 +170,5 @@ test("an expired conversation is retried in a new one", async ({
     question: "And boots?",
     turnstileToken: expect.stringMatching(/\S/),
   });
-  await expect(page.getByText(notFound)).toHaveCount(2, { timeout: 20_000 });
+  await expect(onScreen(page, notFound)).toHaveCount(2, { timeout: 20_000 });
 });
