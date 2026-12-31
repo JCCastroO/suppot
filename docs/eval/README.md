@@ -67,12 +67,16 @@ beside the JSON file.
 
 ## Options
 
-Options go after `--`. Without it, npm keeps them, and a normal run starts.
+Options go after `--`, as in `npm run eval -- --held-out`. Without it, npm
+keeps them. The command sees that for the options below, prints how to use it
+and runs nothing. npm 12 also refuses other options itself, but on npm 11 a
+misspelled option without `--` **starts a normal run**.
 
 | Option | Effect |
 |---|---|
-| `--label <label>` | Ends the file names: lower-case words joined by hyphens. Without it, `questions` or `held-out` |
+| `--label <label>` | Ends the file names: lower-case words joined by hyphens, at most 50 characters. Without it, `questions` or `held-out` |
 | `--held-out` | Asks `held-out-questions.json` instead. Keep it for one final check, after the tuning |
 | `--render <file.json>` | Renders the Markdown of a report again, and asks nothing |
 
-Any other option prints how to use the command, and nothing runs.
+After `--`, any other option or argument prints how to use the command, and
+nothing runs.
