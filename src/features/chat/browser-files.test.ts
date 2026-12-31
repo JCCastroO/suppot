@@ -12,6 +12,8 @@ const allowed = [
   "./chat-state",
   "./chat-texts",
   "./read-events",
+  "./turnstile-script",
+  "./use-chat",
 ];
 
 const importsOf = (file: string) => {
@@ -29,7 +31,9 @@ describe("a file that the browser imports", () => {
     "./ui/chat-state.ts",
     "./ui/chat-texts.ts",
     "./ui/read-events.ts",
+    "./ui/turnstile-script.ts",
     "./ui/use-chat.ts",
+    "./ui/use-turnstile.ts",
     "../../shared/lib/result.ts",
   ])("imports no server code: %s", (file) => {
     for (const name of importsOf(file)) expect(allowed).toContain(name);
