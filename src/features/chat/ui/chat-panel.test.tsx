@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatSource } from "../chat-events";
@@ -97,6 +103,10 @@ const sentQuestions = () =>
   screen
     .queryAllByRole("listitem")
     .map((item) => item.firstElementChild!.textContent);
+
+/** The text on the screen, not the one of the live region. */
+const shown = (text: string) =>
+  screen.getByText(text, { ignore: "[role=status] *" });
 
 async function mount() {
   const view = render(<ChatPanel siteKey={siteKey} />);
@@ -296,7 +306,9 @@ describe("a question that is too long", () => {
 describe("the container of the widget", () => {
   const hidden = (element: Element | null): boolean =>
     element !== null &&
-    (element.matches("[hidden], [aria-hidden=true], [inert], dialog, details") ||
+    (element.matches(
+      "[hidden], [aria-hidden=true], [inert], dialog, details",
+    ) ||
       (element as HTMLElement).style.display === "none" ||
       (element as HTMLElement).style.visibility === "hidden" ||
       /(^| )(hidden|invisible|sr-only)( |$)/.test(element.className) ||
@@ -528,7 +540,7 @@ describe("a not_found answer", () => {
 
     await sendBlocks(startBlock, done(content, [], "not_found"));
 
-    expect(screen.getByText(content)).toBeDefined();
+    expect(shown(content)).toBeDefined();
     expect(
       screen
         .getByRole("link", { name: "support@northwind-outfitters.example" })
@@ -586,7 +598,7 @@ describe.each([
 
     await ask();
 
-    expect(screen.getByText(message)).toBeDefined();
+    expect(shown(message)).toBeDefined();
     expect(input().disabled).toBe(true);
     const described = input().getAttribute("aria-describedby")!;
     expect(document.getElementById(described)!.textContent).toBe(message);
@@ -818,5 +830,179 @@ describe("a stopped answer", () => {
     expect(sentBodies()[1]).toEqual({ question: "Hello?", conversationId });
     await sendBlocks(startBlock, done("Worn shoes stay."));
     expect(answer()).toBe("Worn shoes stay.");
+  });
+});
+
+const region = () => screen.getByRole("status");
+/** What the live region holds after each of its changes, from now on. */
+function watchRegion() {
+  const told: string[] = [];
+  const node = region();
+  new MutationObserver(() => told.push(node.textContent!)).observe(node, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  return told;
+}
+
+describe("the live region", () => {
+  it("is in the page, empty and alone, before a question", async () => {
+    await mount();
+
+    expect(region().textContent).toBe("");
+    expect(
+      document.querySelectorAll("[role=status], [role=alert], [aria-live]"),
+    ).toHaveLength(1);
+  });
+
+  it("does not change as text arrives, and gets the answer once", async () => {
+    await mount();
+    const told = watchRegion();
+    await ask();
+    await sendBlocks(startBlock);
+
+    await sendBlocks(delta("Worn "));
+    await sendBlocks(delta("shoes stay."));
+    expect(told).toEqual([searching]);
+
+    await sendBlocks(done("Worn shoes stay."));
+    expect(told).toEqual([searching, "Worn shoes stay."]);
+  });
+
+  it("gets an answer equal to the one before it", async () => {
+    await mount();
+    const told = watchRegion();
+    await ask("First?");
+    await sendBlocks(startBlock, done("Yes."));
+    await ask("Second?");
+    await sendBlocks(startBlock, done("Yes."));
+
+    expect(told).toEqual([searching, "Yes.", searching, "Yes."]);
+  });
+
+  it("gets each status once, also of a retry", async () => {
+    vi.useFakeTimers();
+    await mount();
+    const told = watchRegion();
+    await ask();
+    await settle(3000);
+    fireEvent.click(stopButton()!);
+    await settle();
+    await retry();
+    await passBotCheck();
+    await closeStream();
+
+    expect(told).toEqual([
+      searching,
+      slowStart,
+      "Stopped",
+      searching,
+      "Connection lost. This answer is incomplete.",
+    ]);
+  });
+
+  it("gets the reason of a limit once", async () => {
+    await mount();
+    const told = watchRegion();
+    refuseNext("VISITOR_LIMIT", "No more today.", 429);
+
+    await ask();
+
+    expect(told).toEqual([searching, "No more today."]);
+  });
+});
+
+describe("the focus", () => {
+  const lose = () =>
+    sendBlocks(startBlock, errorBlock("ANSWER_FAILED", "No.", true));
+
+  it("goes to the input when the retry button goes under it", async () => {
+    await mount();
+    await ask("First?");
+    await lose();
+    type("Second?");
+    retryButton()!.focus();
+
+    // Does not move the focus, as a send by other means would not.
+    fireEvent.click(sendButton());
+
+    expect(retryButton()).toBeNull();
+    expect(document.activeElement).toBe(input());
+  });
+
+  it.each([
+    ["the input", () => input()],
+    ["the stop button", () => stopButton()!],
+  ])("goes to the form when a limit finds it on %s", async (_, control) => {
+    await mount();
+    let refuse!: () => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          const error = { code: "DEMO_PAUSED", message: "Paused." };
+          refuse = () => resolve(Response.json({ error }, { status: 503 }));
+        }),
+    );
+    await ask();
+    control().focus();
+
+    refuse();
+    await settle();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("form", { name: "Ask a question" }),
+    );
+  });
+});
+
+describe("new text", () => {
+  const scrollTo = vi.fn();
+  const viewport = 600;
+  let height: number;
+
+  beforeEach(() => {
+    // jsdom lays nothing out: the page grows with each change of the text.
+    height = viewport;
+    scrollTo.mockReset();
+    vi.stubGlobal("scrollTo", scrollTo);
+    vi.stubGlobal("scrollY", 0);
+    const page = document.documentElement;
+    Object.defineProperty(page, "clientHeight", {
+      configurable: true,
+      get: () => viewport,
+    });
+    Object.defineProperty(page, "scrollHeight", {
+      configurable: true,
+      get: () => (height += 100),
+    });
+  });
+
+  afterEach(() => {
+    const page = document.documentElement as unknown as Record<string, unknown>;
+    delete page.clientHeight;
+    delete page.scrollHeight;
+  });
+
+  async function arrive(scrollY: () => number) {
+    await mount();
+    await ask();
+    await sendBlocks(startBlock, delta("One"));
+    scrollTo.mockClear();
+    vi.stubGlobal("scrollY", scrollY());
+    await sendBlocks(delta(" two"));
+  }
+
+  it("is scrolled to by a visitor at the bottom", async () => {
+    // Where the bottom is at the next reading.
+    await arrive(() => height + 100 - viewport);
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, height);
+  });
+
+  it("does not move a visitor who reads further up", async () => {
+    await arrive(() => 0);
+
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });

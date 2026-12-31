@@ -12,6 +12,8 @@ export const chatTexts = {
     "How do I reset my password?",
   ],
   questionLabel: "Your question",
+  /** The name of the form, told when it takes the focus. */
+  questionForm: "Ask a question",
   send: "Send",
   stop: "Stop",
   questionTooLong:
@@ -34,6 +36,8 @@ export const chatTexts = {
   /** The accessible name of a citation button. */
   sourceLabel: ({ citationNumber, documentName, page }: ChatSource) =>
     `Source ${citationNumber}: ${documentName}, page ${page}`,
+  /** A citation as a screen reader is told it in a finished answer. */
+  spokenCitation: (citationNumber: number) => `(source ${citationNumber})`,
   sourcePage: ({ page }: ChatSource) => `Page ${page}`,
   excerpt: "Excerpt",
   closeSource: "Close",

@@ -1,6 +1,8 @@
 // The answer to one question, by the state of its exchange (spec 10, "States").
 // The reason of a limit is not here: it belongs to the whole chat.
 
+import type { Ref } from "react";
+
 import type { ChatSource } from "../chat-events";
 import { AnswerText } from "./answer-text";
 import type { Exchange } from "./chat-state";
@@ -11,11 +13,18 @@ type Props = {
   onSelectSource: (source: ChatSource) => void;
   /** Set only for an exchange that offers a retry. */
   onRetry?: () => void;
+  retryRef?: Ref<HTMLButtonElement>;
 };
 
-export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
+export function ExchangeAnswer({
+  exchange,
+  onSelectSource,
+  onRetry,
+  retryRef,
+}: Props) {
   const retryButton = onRetry && (
     <button
+      ref={retryRef}
       type="button"
       onClick={onRetry}
       className="self-start rounded border border-zinc-500 px-3 py-2"
@@ -31,9 +40,7 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
       return <p>{chatTexts.slowStart}</p>;
     case "streaming":
     case "answered":
-      return (
-        <AnswerText answer={exchange} onSelectSource={onSelectSource} />
-      );
+      return <AnswerText answer={exchange} onSelectSource={onSelectSource} />;
     case "stopped":
     case "connection-lost":
       return (
