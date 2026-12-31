@@ -7,6 +7,7 @@ const allowed = [
   "zod",
   "@/shared/lib/result",
   "../chat-events",
+  "../citation-marker",
   "../question-limits",
   "./ask-question",
   "./chat-state",
@@ -16,26 +17,36 @@ const allowed = [
   "./use-chat",
 ];
 
-const importsOf = (file: string) => {
-  const source = readFileSync(new URL(file, import.meta.url), "utf8");
-  return [...source.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(
+const browserFiles = [
+  "./chat-events.ts",
+  "./citation-marker.ts",
+  "./question-limits.ts",
+  "./ui/answer-text.tsx",
+  "./ui/ask-question.ts",
+  "./ui/chat-state.ts",
+  "./ui/chat-texts.ts",
+  "./ui/read-events.ts",
+  "./ui/turnstile-script.ts",
+  "./ui/use-chat.ts",
+  "./ui/use-turnstile.ts",
+  "../../shared/lib/result.ts",
+];
+
+const sourceOf = (file: string) =>
+  readFileSync(new URL(file, import.meta.url), "utf8");
+
+const importsOf = (file: string) =>
+  [...sourceOf(file).matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(
     (match) => match[1],
   );
-};
 
 describe("a file that the browser imports", () => {
-  it.each([
-    "./chat-events.ts",
-    "./question-limits.ts",
-    "./ui/ask-question.ts",
-    "./ui/chat-state.ts",
-    "./ui/chat-texts.ts",
-    "./ui/read-events.ts",
-    "./ui/turnstile-script.ts",
-    "./ui/use-chat.ts",
-    "./ui/use-turnstile.ts",
-    "../../shared/lib/result.ts",
-  ])("imports no server code: %s", (file) => {
+  it.each(browserFiles)("imports no server code: %s", (file) => {
     for (const name of importsOf(file)) expect(allowed).toContain(name);
+  });
+
+  // Text of the model must never become HTML (spec 10, requirement 7).
+  it.each(browserFiles)("never sets inner HTML: %s", (file) => {
+    expect(sourceOf(file)).not.toContain("dangerouslySetInnerHTML");
   });
 });
