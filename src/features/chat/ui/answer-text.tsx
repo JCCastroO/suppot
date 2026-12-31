@@ -12,9 +12,11 @@ type Props = {
   /** Only a finished answer has sources, so only it has buttons. */
   answer: { text: string; sources?: ChatSource[] };
   onSelectSource: (source: ChatSource) => void;
+  /** Whether more text is coming. Then a caret follows it. */
+  streaming?: boolean;
 };
 
-export function AnswerText({ answer, onSelectSource }: Props) {
+export function AnswerText({ answer, onSelectSource, streaming }: Props) {
   const parts = answer.text.split(citations).map((part, index) => {
     if (index % 2 === 0) return part;
 
@@ -34,11 +36,23 @@ export function AnswerText({ answer, onSelectSource }: Props) {
           event.currentTarget.focus();
           onSelectSource(source);
         }}
+        className="mx-px h-6 min-w-6 rounded-[3px] bg-highlight px-[5px] align-[1px] text-[0.82em] leading-none font-semibold hover:bg-ink hover:text-highlight"
       >
         [{part}]
       </button>
     );
   });
 
-  return <p className="whitespace-pre-wrap">{parts}</p>;
+  return (
+    <p className="whitespace-pre-wrap">
+      {parts}
+      {streaming && (
+        <span
+          aria-hidden="true"
+          data-testid="caret"
+          className="ml-1 inline-block h-[1.1em] w-2.5 bg-highlight align-[-3px]"
+        />
+      )}
+    </p>
+  );
 }

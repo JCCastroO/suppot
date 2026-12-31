@@ -3,6 +3,7 @@
 
 import type { ChatSource } from "../chat-events";
 import { AnswerText } from "./answer-text";
+import { secondaryButton } from "./button-styles";
 import type { Exchange } from "./chat-state";
 import { chatTexts } from "./chat-texts";
 
@@ -18,7 +19,7 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
     <button
       type="button"
       onClick={onRetry}
-      className="self-start rounded border border-zinc-500 px-3 py-2"
+      className={`self-start ${secondaryButton}`}
     >
       {chatTexts.retry}
     </button>
@@ -26,10 +27,24 @@ export function ExchangeAnswer({ exchange, onSelectSource, onRetry }: Props) {
 
   switch (exchange.status) {
     case "searching":
-      return <p>{chatTexts.searching}</p>;
+      return (
+        <p>
+          {/* Still and full with reduced motion. */}
+          <span className="-ml-1.5 bg-linear-to-r from-highlight to-highlight bg-size-[100%_100%] bg-no-repeat px-1.5 py-[3px] motion-safe:animate-sweep">
+            {chatTexts.searching}
+          </span>
+        </p>
+      );
     case "slow-start":
       return <p>{chatTexts.slowStart}</p>;
     case "streaming":
+      return (
+        <AnswerText
+          answer={exchange}
+          onSelectSource={onSelectSource}
+          streaming
+        />
+      );
     case "answered":
       return <AnswerText answer={exchange} onSelectSource={onSelectSource} />;
     case "stopped":

@@ -30,7 +30,7 @@ describe("folder structure", () => {
   it("keeps only routing files in src/app", () => {
     // Next.js file conventions, the global stylesheet and Git placeholders.
     const routingFile =
-      /^((page|layout|template|loading|error|global-error|not-found|global-not-found|forbidden|unauthorized|default|route)\.tsx?|globals\.css|favicon\.ico|\.gitkeep)$/;
+      /^((page|layout|template|loading|error|global-error|not-found|global-not-found|forbidden|unauthorized|default|route)\.tsx?|globals\.css|favicon\.ico|icon\.svg|\.gitkeep)$/;
     const app = new URL("src/app/", root);
 
     const otherFiles = readdirSync(app, { recursive: true, encoding: "utf8" })

@@ -16,6 +16,7 @@ import {
 import type { ChatSource } from "../chat-events";
 import { maxQuestionLength } from "../question-limits";
 import { Announcer } from "./announcer";
+import { primaryButton, secondaryButton } from "./button-styles";
 import { canRetry, isRunning } from "./chat-state";
 import { chatTexts } from "./chat-texts";
 import { ExchangeAnswer } from "./exchange-answer";
@@ -109,89 +110,129 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
     submit();
   }
 
+  const empty = state.exchanges.length === 0;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-1 flex-col">
       <Announcer state={state} active={!source} />
       <FollowNewText text={state.exchanges} />
-      {state.exchanges.length > 0 && (
-        <ul className="flex flex-col gap-4">
-          {state.exchanges.map((exchange, index) => (
-            // Exchanges are only added at the end.
-            <li key={index} className="flex flex-col gap-2 break-words">
-              <p className="whitespace-pre-wrap">{exchange.question}</p>
-              <ExchangeAnswer
-                exchange={exchange}
-                onSelectSource={setSource}
-                onRetry={index === retryable ? onRetry : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* After a limit they are back, disabled, as the input is. */}
-      {(state.exchanges.length === 0 || limited) && (
-        <div className="flex flex-col items-start gap-2">
-          {chatTexts.suggestedQuestions.map((question) => (
-            <button
-              key={question}
-              type="button"
-              disabled={limited}
-              onClick={() => choose(question)}
-              className="rounded border border-zinc-500 px-3 py-2 disabled:opacity-50"
-            >
-              {question}
-            </button>
-          ))}
-        </div>
-      )}
-      <p id={limitId}>{state.limitReason}</p>
-      <form
-        ref={form}
-        aria-label={chatTexts.questionForm}
-        tabIndex={limited ? -1 : undefined}
-        onSubmit={onSubmit}
-        className="flex flex-col items-start gap-2"
+      <div
+        className={`flex flex-1 flex-col gap-9 px-5 lg:px-18 ${empty ? "pt-5 lg:pt-10" : "py-8 lg:pt-14"}`}
       >
-        <label htmlFor={inputId}>{chatTexts.questionLabel}</label>
-        <textarea
-          ref={input}
-          id={inputId}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          rows={3}
-          disabled={limited}
-          aria-invalid={tooLong}
-          aria-describedby={describedBy || undefined}
-          className="self-stretch rounded border border-zinc-500 px-3 py-2 disabled:opacity-50"
-        />
-        {tooLong && (
-          <div id={tooLongId}>
-            <p>{chatTexts.questionTooLong}</p>
-            <p>{chatTexts.characterCount(length, maxQuestionLength)}</p>
+        {!empty && (
+          <ul className="flex max-w-[760px] flex-col gap-10">
+            {state.exchanges.map((exchange, index) => (
+              // Exchanges are only added at the end.
+              <li
+                key={index}
+                className="flex flex-col gap-4 text-lg leading-[1.6] wrap-anywhere"
+              >
+                <p className="text-[26px] leading-tight font-semibold tracking-[-0.01em] whitespace-pre-wrap">
+                  {exchange.question}
+                </p>
+                <ExchangeAnswer
+                  exchange={exchange}
+                  onSelectSource={setSource}
+                  onRetry={index === retryable ? onRetry : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* After a limit they are back, disabled, as the input is. */}
+        {(empty || limited) && (
+          <div className="flex flex-1 flex-col border-t-2 border-ink">
+            {chatTexts.suggestedQuestions.map((question) => (
+              <button
+                key={question}
+                type="button"
+                disabled={limited}
+                onClick={() => choose(question)}
+                className="flex flex-1 items-center justify-between gap-4 border-b border-control py-4 text-left text-xl leading-tight font-semibold tracking-[-0.02em] last:border-transparent disabled:text-disabled-ink lg:text-[34px]"
+              >
+                {question}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="square"
+                  className="size-6 flex-none lg:size-[34px]"
+                >
+                  <path d="M5 12h13M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            ))}
           </div>
         )}
-        <button
-          type="submit"
-          disabled={!canSend}
-          className="rounded border border-zinc-500 px-3 py-2 disabled:opacity-50"
-        >
-          {chatTexts.send}
-        </button>
-        {running && (
-          <button
-            ref={keepFocus}
-            type="button"
-            onClick={onStop}
-            className="rounded border border-zinc-500 px-3 py-2"
+      </div>
+      {/* At the bottom of the window, unless the window is too low for it. */}
+      <div
+        data-composer
+        className="bottom-0 border-t border-line bg-background px-5 pt-6 pb-8 lg:px-18 [@media(min-height:30rem)]:sticky"
+      >
+        <div className="max-w-[760px]">
+          <p id={limitId} className="font-medium not-empty:mb-3">
+            {state.limitReason}
+          </p>
+          <form
+            ref={form}
+            aria-label={chatTexts.questionForm}
+            tabIndex={limited ? -1 : undefined}
+            onSubmit={onSubmit}
+            className="flex flex-col gap-2.5"
           >
-            {chatTexts.stop}
-          </button>
-        )}
-      </form>
-      {/* Cloudflare's widget, which shows only a challenge (ADR 0025). It is
-          always in the page, and never inside a hidden element. */}
-      <div ref={containerRef} data-testid="bot-check" />
+            <label htmlFor={inputId} className="text-[15px] leading-[1.3] font-semibold">
+              {chatTexts.questionLabel}
+            </label>
+            <div className="flex flex-wrap items-end justify-end gap-2 rounded border-[1.5px] border-control p-2.5 has-[textarea:disabled]:bg-soft">
+              <textarea
+                ref={input}
+                id={inputId}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={onKeyDown}
+                rows={2}
+                disabled={limited}
+                aria-invalid={tooLong}
+                aria-describedby={describedBy || undefined}
+                className="mr-2 min-w-0 flex-[1_1_12rem] resize-none rounded-sm bg-transparent px-1.5 py-1 text-base leading-normal"
+              />
+              {/* The buttons are siblings of the input: React then removes the
+                  stop button, and runs its `keepFocus`, before a limit disables
+                  the input. */}
+              {running && (
+                <button
+                  ref={keepFocus}
+                  type="button"
+                  onClick={onStop}
+                  className={secondaryButton}
+                >
+                  <span aria-hidden="true" className="size-[11px] bg-current" />
+                  {chatTexts.stop}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={!canSend}
+                className={primaryButton}
+              >
+                {chatTexts.send}
+              </button>
+            </div>
+            {tooLong && (
+              <div id={tooLongId}>
+                <p>{chatTexts.questionTooLong}</p>
+                <p>{chatTexts.characterCount(length, maxQuestionLength)}</p>
+              </div>
+            )}
+          </form>
+          {/* Cloudflare's widget, which shows only a challenge (ADR 0025). It
+              is always in the page, and never inside a hidden element. */}
+          <div ref={containerRef} data-testid="bot-check" />
+        </div>
+      </div>
       {source && (
         <SourcePanel source={source} onClose={() => setSource(undefined)}>
           <Announcer state={state} />
