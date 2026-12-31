@@ -290,8 +290,14 @@ test("a challenge is above the input, and the page scrolls clear of it", async (
   await input(page).fill(tooLongQuestion);
   await input(page).blur();
 
-  const padding = await styleOf(page.locator("html"), "scroll-padding-bottom");
-  expect(parseFloat(padding)).toBeGreaterThanOrEqual(
-    (await boxOf(composer(page))).height,
-  );
+  // The height of the composer is measured after it changes.
+  await expect
+    .poll(async () => {
+      const padding = await styleOf(
+        page.locator("html"),
+        "scroll-padding-bottom",
+      );
+      return parseFloat(padding) - (await boxOf(composer(page))).height;
+    })
+    .toBeGreaterThanOrEqual(0);
 });
