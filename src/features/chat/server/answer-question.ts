@@ -14,6 +14,7 @@ import { err, ok, type Result } from "@/shared/lib/result";
 import {
   buildAnswerPrompt,
   historyLimit,
+  maxOutputTokens,
   type Exchange,
 } from "./answer-prompt";
 import {
@@ -30,9 +31,6 @@ import {
 } from "./conversations";
 import { createHoldBack } from "./no-answer";
 import { passesRetrievalGate } from "./retrieval-gate";
-
-/** Spec 08, requirement 9. */
-const maxOutputTokens = 400;
 
 // Not the codes of `errorResponse`: these are never turned into an HTTP status.
 const streamErrors = {

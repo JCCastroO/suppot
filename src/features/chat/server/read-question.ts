@@ -7,6 +7,9 @@ import { err, ok, type Result } from "@/shared/lib/result";
 
 const maxBodyBytes = 8 * 1024;
 
+/** In the length of the string, which counts UTF-16 code units. */
+export const maxQuestionLength = 500;
+
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
   question: z
@@ -14,7 +17,7 @@ const bodySchema = z.object({
     .trim()
     .min(1)
     // Not .max(), which counts code points and not the length of the string.
-    .refine((question) => question.length <= 500)
+    .refine((question) => question.length <= maxQuestionLength)
     // PostgreSQL cannot store it.
     .refine((question) => !question.includes("\0")),
 });
@@ -22,7 +25,10 @@ const bodySchema = z.object({
 export type QuestionRequest = z.infer<typeof bodySchema>;
 
 const invalid = () =>
-  err("INVALID_INPUT", "Send a question of 1 to 500 characters.");
+  err(
+    "INVALID_INPUT",
+    `Send a question of 1 to ${maxQuestionLength} characters.`,
+  );
 
 const isJson = (contentType: string | null) =>
   contentType?.split(";")[0].trim().toLowerCase() === "application/json";
