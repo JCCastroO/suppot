@@ -28,7 +28,12 @@ export function AnswerText({ answer, onSelectSource }: Props) {
         key={index}
         type="button"
         aria-label={chatTexts.sourceLabel(source)}
-        onClick={() => onSelectSource(source)}
+        onClick={(event) => {
+          // Not every browser focuses a button on a click, and the source panel
+          // returns the focus to what had it.
+          event.currentTarget.focus();
+          onSelectSource(source);
+        }}
       >
         [{part}]
       </button>

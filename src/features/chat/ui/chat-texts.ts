@@ -17,4 +17,7 @@ export const chatTexts = {
   /** The accessible name of a citation button. */
   sourceLabel: ({ citationNumber, documentName, page }: ChatSource) =>
     `Source ${citationNumber}: ${documentName}, page ${page}`,
+  sourcePage: ({ page }: ChatSource) => `Page ${page}`,
+  excerpt: "Excerpt",
+  closeSource: "Close",
 } as const;
