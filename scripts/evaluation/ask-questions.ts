@@ -46,7 +46,8 @@ async function send(
     if (!opened.ok && opened.error.code !== "DEMO_PAUSED") throw opened.error;
   } catch (error) {
     logger.error({ questionId: id, err: error }, "A question failed");
-    // `openAnswer` calls no paid API, so this cost nothing.
+    // `openAnswer` calls no paid API, so this cost nothing. A reservation it
+    // made before it failed still counts against the cap.
     return {
       turn: {
         outcome: "error",

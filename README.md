@@ -267,8 +267,10 @@ It starts only when:
 
 - the host of `DATABASE_URL` is `localhost`, `127.0.0.1` or `::1`, and the URL
   has no `host` parameter;
-- the database holds the four demo documents and no other, each once and ready,
-  imported with the same `AI_PROVIDER`.
+- the database holds the four demo documents and no other, each once and ready.
+
+It does not check which provider the documents were imported with. Import them
+with the same `AI_PROVIDER` first, or the results mean nothing.
 
 Its questions count toward the monthly cost cap of that database, with no bot
 check and no daily limit. At the cap the run stops as incomplete. It exits with
