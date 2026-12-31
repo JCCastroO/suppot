@@ -174,6 +174,10 @@ and 200 pages, and the PDF must have text and no password. Only one document is
 processed at a time. The page checks the size before it sends the file; the
 server checks everything again, and the page shows why a file was refused.
 
+Each import counts toward the monthly cost cap, `MONTHLY_COST_CAP_USD`. When the
+cap is reached, an upload fails until the next UTC month, or until the cap is
+raised.
+
 The document is processed while the upload request runs, and the list is
 refreshed every 3 seconds. If the connection is lost, the list shows what really
 happened: an upload that reached the server is still processed. When the session
@@ -196,7 +200,9 @@ npm run search -- "Can I get my money back after two weeks?"
 ```
 
 - `ingest` imports one PDF, named after its file, and prints its id, name, status
-  and page count. Importing the same file again adds a second document.
+  and page count. Importing the same file again adds a second document. It counts
+  toward the monthly cost cap, and at the cap fails with `DEMO_PAUSED`. `search`
+  is not counted.
 - `search` takes one question, in quotes, and prints the document name, page and
   similarity of each result, never its text.
 - Both exit with a non-zero code on a failure, and print the reason or the error

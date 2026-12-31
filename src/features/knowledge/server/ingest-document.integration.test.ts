@@ -17,7 +17,7 @@ import {
   type AiProvider,
 } from "@/shared/ai";
 import { getDb } from "@/shared/db/client";
-import { chunks, documents } from "@/shared/db/schema";
+import { chunks, documents, usageDaily } from "@/shared/db/schema";
 import { err } from "@/shared/lib/result";
 
 import { buildPdf } from "../../../../tests/support/build-pdf";
@@ -26,6 +26,7 @@ import { readPdfPages } from "../../../../tests/support/pdf-pages";
 import { closePool } from "../../../../tests/support/pool";
 import { databaseUrl, runOnServer } from "../../../../tests/support/server";
 import { deleteDocument, ingestDocument, listDocuments } from "../index";
+import { countTokens } from "./count-tokens";
 import { importDocument } from "./ingest-document";
 
 // The whole import against a real database, with the fake provider.
@@ -41,6 +42,7 @@ beforeAll(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await getDb().delete(documents);
+  await getDb().delete(usageDaily);
 });
 
 afterAll(async () => {
@@ -469,6 +471,197 @@ describe("the row during the embedding call", () => {
     expect(result).toEqual(failure("DOCUMENT_DELETED"));
     expect(await rows()).toEqual([]);
     expect(await storedChunks()).toEqual([]);
+  });
+});
+
+describe("the monthly cap", () => {
+  // About 2,000 tokens, so that one and two times the count differ in cost.
+  const longPdf = () =>
+    buildPdf(
+      Array.from({ length: 10 }, () =>
+        Array.from({ length: 40 }, () => "Refunds take five days."),
+      ),
+    );
+  // The default embedding model: 20,000 millionths of a dollar per 1M tokens.
+  const costOf = (tokens: number) => Math.ceil((tokens * 20_000) / 1_000_000);
+  // The default of MONTHLY_COST_CAP_USD, in millionths of a dollar.
+  const cap = 3_000_000;
+
+  const usageRows = () => getDb().select().from(usageDaily);
+  const reachCap = () =>
+    getDb()
+      .insert(usageDaily)
+      .values({
+        date: new Date().toISOString().slice(0, 10),
+        subject: "global",
+        costMicros: cap,
+      });
+
+  /** The fake, which reports `inputTokens` as the real usage. */
+  const reporting = (
+    inputTokens: number,
+    before: () => unknown = () => {},
+    vectors?: number[][],
+  ): AiProvider => {
+    const fake = createFakeProvider();
+    return {
+      ...fake,
+      async embed(texts) {
+        await before();
+        const embedded = await fake.embed(texts);
+        if (!embedded.ok) return embedded;
+        return {
+          ok: true,
+          value: {
+            vectors: vectors ?? embedded.value.vectors,
+            usage: { inputTokens, outputTokens: 0 },
+          },
+        };
+      },
+    };
+  };
+
+  it("reserves twice the tokens of the chunks before the embedding, then settles", async () => {
+    let during: unknown;
+    const provider = reporting(100, async () => {
+      during = await usageRows();
+    });
+
+    expect((await run({ provider }, longPdf())).ok).toBe(true);
+
+    const tokens = (await storedChunks()).reduce(
+      (sum, chunk) => sum + countTokens(chunk.content),
+      0,
+    );
+    expect(costOf(2 * tokens)).toBeGreaterThan(costOf(tokens));
+    expect(during).toMatchObject([
+      { subject: "global", costMicros: costOf(2 * tokens), inputTokens: 0 },
+    ]);
+    expect(await usageRows()).toMatchObject([
+      { costMicros: costOf(100), inputTokens: 100, outputTokens: 0 },
+    ]);
+  });
+
+  const deleteRow = async () => {
+    const [{ id }] = await rows();
+    await deleteDocument(id);
+  };
+
+  it.each([
+    ["the document was deleted meanwhile", "DOCUMENT_DELETED"],
+    ["the deadline passed meanwhile", "PROCESSING_TIMEOUT"],
+  ])("settles also when %s", async (_, code) => {
+    const controller = new AbortController();
+    const provider = reporting(100, () =>
+      code === "DOCUMENT_DELETED"
+        ? deleteRow()
+        : controller.abort(new DOMException("Too late", "TimeoutError")),
+    );
+
+    const result = await run(
+      { provider, signal: controller.signal },
+      longPdf(),
+    );
+
+    expect(result).toEqual(failure(code));
+    expect(await storedChunks()).toEqual([]);
+    expect(await usageRows()).toMatchObject([
+      { costMicros: costOf(100), inputTokens: 100 },
+    ]);
+  });
+
+  it("settles also when the save throws", async () => {
+    // The vector column rejects these.
+    const provider = reporting(100, undefined, [[1, 2, 3]]);
+
+    await expect(run({ provider })).rejects.toThrow();
+
+    await expectFailedRow("INTERNAL_ERROR");
+    expect(await usageRows()).toMatchObject([
+      { costMicros: costOf(100), inputTokens: 100 },
+    ]);
+  });
+
+  it.each<AiErrorCode>(["UNAVAILABLE", "TIMEOUT"])(
+    "keeps the reservation when the embedding ends with %s",
+    async (embedError) => {
+      let reserved: unknown;
+      const provider = providerThat(
+        async () => {
+          reserved = await usageRows();
+        },
+        createFakeProvider({ embedError }),
+      );
+
+      expect((await run({ provider }, longPdf())).ok).toBe(false);
+
+      expect(reserved).toMatchObject([{ inputTokens: 0 }]);
+      expect(await usageRows()).toEqual(reserved);
+      expect((await usageRows())[0].costMicros).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    ["a PDF without text", buildPdf([[]])],
+    ["a corrupt file", corrupt()],
+    ["a file that is not a PDF", Buffer.from("plain text")],
+  ])("reserves nothing for %s", async (_, bytes) => {
+    expect((await run({}, bytes)).ok).toBe(false);
+
+    expect(await usageRows()).toEqual([]);
+  });
+
+  it("refuses the import at the cap, without an embedding or a chunk", async () => {
+    await reachCap();
+    const before = await usageRows();
+    const provider = createFakeProvider();
+    const embed = vi.spyOn(provider, "embed");
+
+    const result = await run({ provider });
+
+    expect(result).toEqual(failure("DEMO_PAUSED"));
+    expect(embed).not.toHaveBeenCalled();
+    await expectFailedRow("DEMO_PAUSED");
+    expect(await usageRows()).toEqual(before);
+  });
+
+  it("does not block the next import with a refused one", async () => {
+    await reachCap();
+    await run();
+
+    expect(await run()).toEqual(failure("DEMO_PAUSED"));
+    await getDb().delete(usageDaily);
+    expect((await run()).ok).toBe(true);
+
+    expect((await rows()).map((row) => row.status).sort()).toEqual([
+      "failed",
+      "failed",
+      "ready",
+    ]);
+  });
+
+  it("fails the document and makes no embedding when the reservation throws", async () => {
+    const provider = createFakeProvider();
+    const embed = vi.spyOn(provider, "embed");
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await runOnServer(
+      database.url,
+      "ALTER TABLE usage_daily RENAME TO usage_daily_away",
+    );
+
+    try {
+      await expect(run({ provider })).rejects.toMatchObject({
+        cause: { code: "42P01" },
+      });
+    } finally {
+      await runOnServer(
+        database.url,
+        "ALTER TABLE usage_daily_away RENAME TO usage_daily",
+      );
+    }
+
+    expect(embed).not.toHaveBeenCalled();
+    await expectFailedRow("INTERNAL_ERROR");
   });
 });
 

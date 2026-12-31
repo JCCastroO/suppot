@@ -27,6 +27,8 @@ export const documentMessages = {
   EMBEDDING_FAILED: "We couldn't process this document right now. Try again.",
   PROCESSING_TIMEOUT:
     "Processing took too long. Try again, or split the file.",
+  DEMO_PAUSED:
+    "The monthly budget has been reached. Uploads are available again next month.",
   INTERNAL_ERROR: "Something went wrong. Try again.",
 } as const satisfies Record<DocumentErrorCode, string>;
 

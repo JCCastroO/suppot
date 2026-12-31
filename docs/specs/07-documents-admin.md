@@ -41,6 +41,7 @@ The admin can upload, follow and delete help documents without technical help.
 | `PDF_ENCRYPTED` | This PDF is password-protected. Remove the password and upload it again. |
 | `NO_TEXT_FOUND` | We couldn't read any text. The file may be a scan. |
 | `PROCESSING_BUSY` | Another document is being processed. Try again in a moment. |
+| `DEMO_PAUSED` | The monthly budget has been reached. Uploads are available again next month. |
 
 ## UI states
 

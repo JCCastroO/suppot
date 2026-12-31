@@ -284,6 +284,17 @@ describe("the upload form", () => {
     },
   );
 
+  it("says that the monthly budget is reached", async () => {
+    await show();
+    await upload();
+
+    await answer(failure("DEMO_PAUSED", 503));
+
+    expect(alertText()).toBe(
+      "The monthly budget has been reached. Uploads are available again next month.",
+    );
+  });
+
   it("shows a message for a 403", async () => {
     await show();
     await upload();
