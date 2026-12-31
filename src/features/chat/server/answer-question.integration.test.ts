@@ -21,7 +21,12 @@ import {
   type AnswerInput,
   type FakeProviderOptions,
 } from "@/shared/ai";
-import { getAiConfig } from "@/shared/config";
+import {
+  configGroup,
+  getAiConfig,
+  getRetrievalConfig,
+} from "@/shared/config";
+import { retrievalSchema } from "@/shared/config/retrieval";
 import { getDb } from "@/shared/db/client";
 import {
   chunks,
@@ -45,6 +50,12 @@ vi.mock("@/shared/ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/ai")>()),
   getAiProvider: vi.fn(),
 }));
+
+// The real function, which a test can make read the environment again.
+vi.mock("@/shared/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/config")>();
+  return { ...actual, getRetrievalConfig: vi.fn(actual.getRetrievalConfig) };
+});
 
 // The real function, counted.
 vi.mock("./conversations", async (importOriginal) => {
@@ -303,11 +314,11 @@ const usageRows = () =>
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** The cost of an estimate, with the prices of the configured models. */
-function costOf(isFollowUp: boolean) {
+function costOf(isFollowUp: boolean, topK = 5) {
   const { embeddingTokens, inputTokens, outputTokens } = estimateAnswerCost({
     question,
     isFollowUp,
-    topK: 5,
+    topK,
   });
   const { OPENAI_ANSWER_MODEL, OPENAI_EMBEDDING_MODEL } = getAiConfig();
   const { input, output } = prices.answer[OPENAI_ANSWER_MODEL];
@@ -342,6 +353,24 @@ describe("the reservation of openAnswer", () => {
     expect((await usageRows()).map((row) => row.costMicros)).toContain(
       costOf(false) + costOf(true),
     );
+  });
+
+  it("has room for the configured number of excerpts", async () => {
+    vi.stubEnv("RETRIEVAL_TOP_K", "20");
+    // The configuration is read once: a new group reads the stubbed value.
+    vi.mocked(getRetrievalConfig).mockImplementation(
+      configGroup(retrievalSchema),
+    );
+
+    try {
+      const opened = await open();
+
+      expect(costOf(false, 20)).toBeGreaterThan(costOf(false));
+      expect(opened.reservation.costMicros).toBe(costOf(false, 20));
+    } finally {
+      vi.mocked(getRetrievalConfig).mockReset();
+      vi.stubEnv("RETRIEVAL_TOP_K", "");
+    }
   });
 
   const asEvaluation = () =>
