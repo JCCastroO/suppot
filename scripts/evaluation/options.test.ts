@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import { readOptions } from "./options";
+
+describe("the options of npm run eval", () => {
+  it("runs the main questions by default, never the held-out ones", () => {
+    expect(readOptions([])).toEqual({
+      kind: "run",
+      heldOut: false,
+      label: "questions",
+    });
+  });
+
+  it("runs the held-out questions when asked", () => {
+    expect(readOptions(["--held-out"])).toEqual({
+      kind: "run",
+      heldOut: true,
+      label: "held-out",
+    });
+  });
+
+  it("takes a label", () => {
+    expect(readOptions(["--label", "top-k-8"])).toMatchObject({
+      label: "top-k-8",
+    });
+  });
+
+  it("renders a JSON file", () => {
+    expect(readOptions(["--render", "docs/eval/a.json"])).toEqual({
+      kind: "render",
+      file: "docs/eval/a.json",
+    });
+  });
+
+  it.each([
+    [["--unknown"]],
+    [["--help"]],
+    [["held-out"]],
+    [["--held-out=yes"]],
+    [["--label"]],
+    [["--label", "../outside"]],
+    [["--label="]],
+    [["--render"]],
+    [["--render", "report.md"]],
+    [["--render", "a.json", "--held-out"]],
+    [["--render", "a.json", "--label", "b"]],
+  ])("refuses %j", (args) => {
+    expect(readOptions(args)).toBeUndefined();
+  });
+});
