@@ -1,0 +1,79 @@
+[
+  {
+    "id": "held-out-refund-arrival",
+    "question": "The parcel I sent back has reached you. How soon should the money show up at my bank?",
+    "answerable": true,
+    "expectedSources": [
+      {
+        "document": "refund-policy.pdf",
+        "page": 1
+      }
+    ],
+    "mustInclude": [
+      "3 business days",
+      "5 to 10 business days"
+    ],
+    "notes": "Paraphrase. The answer needs both the check of the warehouse and the time of the bank.",
+    "tags": [
+      "paraphrase"
+    ],
+    "passage": "Our warehouse checks each return within 3 business days of its arrival. We then issue the refund to the card or account used for the purchase. Your bank may take another 5 to 10 business days to show it."
+  },
+  {
+    "id": "held-out-po-box-express",
+    "question": "Can I have an express order sent to a PO box?",
+    "answerable": true,
+    "expectedSources": [
+      {
+        "document": "shipping-policy.pdf",
+        "page": 2
+      }
+    ],
+    "mustInclude": [
+      "standard",
+      "street address"
+    ],
+    "notes": "The answer is no.",
+    "tags": [],
+    "passage": "We can deliver to post office boxes with standard delivery only. Express delivery needs a street address."
+  },
+  {
+    "id": "held-out-gifted-jacket",
+    "question": "A friend gave me one of your jackets as a gift and it has a fault. Am I allowed to claim?",
+    "answerable": true,
+    "expectedSources": [
+      {
+        "document": "warranty-policy.pdf",
+        "page": 2
+      }
+    ],
+    "mustInclude": [
+      "order number"
+    ],
+    "notes": "Paraphrase: the document says 'present'. The claim needs the order number.",
+    "tags": [
+      "paraphrase"
+    ],
+    "passage": "Your order number is enough as proof of purchase. The warranty stays with the product, so a person who received it as a present can also make a claim with that number."
+  },
+  {
+    "id": "held-out-cancel-order",
+    "question": "Can I cancel my order before it leaves your warehouse?",
+    "answerable": false,
+    "expectedSources": [],
+    "mustInclude": [],
+    "notes": "No document says whether an order can be cancelled. The hour to change the address is not about cancelling.",
+    "tags": [
+      "near-subject"
+    ]
+  },
+  {
+    "id": "held-out-student-discount",
+    "question": "Do you give a discount to students?",
+    "answerable": false,
+    "expectedSources": [],
+    "mustInclude": [],
+    "notes": "No document mentions a student discount. Discounts are only named in the count for free shipping.",
+    "tags": []
+  }
+]
