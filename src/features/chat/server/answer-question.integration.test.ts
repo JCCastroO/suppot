@@ -1605,6 +1605,20 @@ describe("the result of writeAnswer", () => {
     });
   });
 
+  it("is INTERNAL_ERROR when an error reply cannot be saved", async () => {
+    useProvider({ streamError: { code: "TIMEOUT" } });
+
+    await refuseReplies(async () => {
+      const { result } = await resultOf();
+
+      expect(result).toStrictEqual({
+        outcome: "error",
+        errorCode: "INTERNAL_ERROR",
+        chunks: retrieved(),
+      });
+    });
+  });
+
   it("is INTERNAL_ERROR when the visitor leaves, with the chunks", async () => {
     const controller = new AbortController();
     useProvider(undefined, {
