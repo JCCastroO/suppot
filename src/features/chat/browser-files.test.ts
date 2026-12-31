@@ -1,0 +1,23 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// What a browser gets must not bring server code with it (ADR 0025).
+const allowed = ["zod", "../chat-events", "./read-events"];
+
+const importsOf = (file: string) => {
+  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  return [...source.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+};
+
+describe("a file that the browser imports", () => {
+  it.each([
+    "./chat-events.ts",
+    "./question-limits.ts",
+    "./ui/ask-question.ts",
+    "./ui/read-events.ts",
+  ])("imports no server code: %s", (file) => {
+    for (const name of importsOf(file)) expect(allowed).toContain(name);
+  });
+});
