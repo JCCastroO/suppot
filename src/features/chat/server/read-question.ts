@@ -5,10 +5,9 @@ import { z } from "zod";
 
 import { err, ok, type Result } from "@/shared/lib/result";
 
-const maxBodyBytes = 8 * 1024;
+import { maxQuestionLength } from "../question-limits";
 
-/** In the length of the string, which counts UTF-16 code units. */
-export const maxQuestionLength = 500;
+const maxBodyBytes = 8 * 1024;
 
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),

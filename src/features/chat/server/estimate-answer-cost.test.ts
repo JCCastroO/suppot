@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { maxChunkTokens, type RetrievedChunk } from "@/features/knowledge";
 
+import { maxQuestionLength } from "../question-limits";
 import {
   buildAnswerPrompt,
   historyLimit,
   maxOutputTokens,
 } from "./answer-prompt";
 import { estimateAnswerCost } from "./estimate-answer-cost";
-import { maxQuestionLength } from "./read-question";
 
 const topK = 5;
 // The longest question, of the character that grows in the prompt: each "<"

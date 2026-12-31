@@ -2,9 +2,7 @@ export {
   openAnswer,
   writeAnswer,
   type Asker,
-  type ChatEvent,
-  type ChatSource,
   type OpenedAnswer,
-  type StreamErrorCode,
 } from "./server/answer-question";
+export type { ChatEvent, ChatSource, StreamErrorCode } from "./chat-events";
 export { postMessage } from "./server/post-message";

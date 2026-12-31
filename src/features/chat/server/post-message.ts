@@ -6,18 +6,14 @@ import { after } from "next/server";
 import { clientIp } from "@/shared/lib/client-ip";
 import { errorResponse } from "@/shared/lib/errors";
 
+import type { StreamEvent } from "../chat-events";
 import {
   openAnswer,
   writeAnswer,
-  type ChatEvent,
   type OpenedAnswer,
 } from "./answer-question";
 import { readQuestion } from "./read-question";
 import { issueVisitorId, readVisitorId } from "./visitor";
-
-type MessageEvent =
-  | { type: "start"; conversationId: string; messageId: string }
-  | ChatEvent;
 
 const eventHeaders = {
   "Content-Type": "text/event-stream",
@@ -28,7 +24,7 @@ const eventHeaders = {
 const encoder = new TextEncoder();
 
 // JSON escapes line breaks, so the data is always one line.
-const encodeEvent = ({ type, ...data }: MessageEvent) =>
+const encodeEvent = ({ type, ...data }: StreamEvent) =>
   encoder.encode(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
 
 const conversationNotFound = () =>
@@ -63,7 +59,7 @@ function streamAnswer(
   });
 
   // A cancelled stream throws on `enqueue` and `close`.
-  const send = (event: MessageEvent) => {
+  const send = (event: StreamEvent) => {
     if (!closed) controller.enqueue(encodeEvent(event));
   };
 
