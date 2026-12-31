@@ -30,6 +30,7 @@ import {
   checkAnswer,
   notFoundAnswer,
   type CheckedAnswer,
+  type Source,
 } from "./check-answer";
 import {
   addQuestion,
@@ -39,7 +40,7 @@ import {
   ownsConversation,
 } from "./conversations";
 import { estimateAnswerCost } from "./estimate-answer-cost";
-import { createHoldBack } from "./no-answer";
+import { createHoldBack, isNoAnswer } from "./no-answer";
 import { passesRetrievalGate } from "./retrieval-gate";
 
 // Not the codes of `errorResponse`: these are never turned into an HTTP status.
@@ -114,8 +115,47 @@ type Stats = {
   reason?: "client_disconnected";
 };
 
+/** Why an answer is `not_found`. */
+type NotFoundReason = "below_threshold" | "no_answer" | "no_valid_citation";
+
+/** A checked answer. A `not_found` one says why. */
+type Checked = Omit<CheckedAnswer, "outcome"> &
+  ({ outcome: "answered" } | { outcome: "not_found"; reason: NotFoundReason });
+
 /** An answer, or the code of the `error` event. */
-type Ending = CheckedAnswer | { outcome: "error"; code: StreamErrorCode };
+type Ending = Checked | { outcome: "error"; code: StreamErrorCode };
+
+/** What the search found. Never logged, so it is apart from `Stats`. */
+type Retrieval = { chunks?: RetrievedChunk[] };
+
+/** The tokens of an answer. The last two are 0 if the model was not called. */
+type AnswerUsage = {
+  embeddingTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
+type Completed = {
+  content: string;
+  sources: Source[];
+  /** All that was retrieved, in order. */
+  chunks: RetrievedChunk[];
+  usage: AnswerUsage;
+};
+
+/**
+ * What `writeAnswer` resolves with (ADR 0026). An `error` has no usage, which
+ * is unknown then, and has chunks only if the search finished. The cost and the
+ * duration are for the caller to compute.
+ */
+export type AnswerResult =
+  | ({ outcome: "answered" } & Completed)
+  | ({ outcome: "not_found"; reason: NotFoundReason } & Completed)
+  | {
+      outcome: "error";
+      errorCode: AiErrorCode | "INTERNAL_ERROR";
+      chunks?: RetrievedChunk[];
+    };
 
 const since = (start: number) => Math.round(performance.now() - start);
 
@@ -247,6 +287,7 @@ async function createAnswer(
   { questionId, question }: OpenedAnswer,
   send: Send,
   stats: Stats,
+  retrieval: Retrieval,
   signal?: AbortSignal,
 ): Promise<Ending> {
   const history = await findExchanges(questionId, historyLimit);
@@ -258,6 +299,8 @@ async function createAnswer(
   let start = performance.now();
   const searched = await searchChunks(searchText, signal);
   stats.searchMs = since(start);
+  // Before the check of the signal: a finished search is part of the result.
+  if (searched.ok) retrieval.chunks = searched.value.chunks;
   if (signal?.aborted) return disconnected(stats);
   if (!searched.ok) return failed(searched.error.code, stats);
 
@@ -267,7 +310,11 @@ async function createAnswer(
 
   const { RETRIEVAL_MIN_SIMILARITY } = getRetrievalConfig();
   if (!passesRetrievalGate(chunks, RETRIEVAL_MIN_SIMILARITY)) {
-    return notFoundAnswer;
+    return {
+      ...notFoundAnswer,
+      outcome: "not_found",
+      reason: "below_threshold",
+    };
   }
 
   start = performance.now();
@@ -282,7 +329,17 @@ async function createAnswer(
   stats.inputTokens = answered.value.usage.inputTokens;
   stats.outputTokens = answered.value.usage.outputTokens;
 
-  return checkAnswer(answered.value.text, chunks);
+  const { text } = answered.value;
+  const checked = checkAnswer(text, chunks);
+  if (checked.outcome === "answered") {
+    return { ...checked, outcome: "answered" };
+  }
+
+  return {
+    ...checked,
+    outcome: "not_found",
+    reason: isNoAnswer(text) ? "no_answer" : "no_valid_citation",
+  };
 }
 
 /** The reader may be gone: that must not stop the answer. Logged once. */
@@ -312,11 +369,20 @@ const toDone = ({ outcome, content, sources }: CheckedAnswer): ChatEvent => ({
   })),
 });
 
+/** `stats.errorCode` is unset only when the visitor left. */
+const errorResult = (
+  { errorCode = "INTERNAL_ERROR" }: Stats,
+  retrieval: Retrieval,
+): AnswerResult => ({ outcome: "error", errorCode, ...retrieval });
+
 /**
  * Answers an opened question and calls `send` for each event. It runs to its
  * end whether or not anyone reads them, and it never rejects. `done` and the
  * `error` of a failed answer are sent after the reply is saved. When the save
  * fails, the question stays without a reply.
+ *
+ * It resolves with the result of the answer. A reply that could not be saved is
+ * an `error` with `INTERNAL_ERROR`, like its event.
  *
  * An answer that does not end in `error` replaces its reserved cost with the
  * real one (ADR 0002). Any other answer keeps the whole reservation.
@@ -329,15 +395,16 @@ export async function writeAnswer(
   opened: OpenedAnswer,
   send: Send,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<AnswerResult> {
   const { conversationId, questionId, replyId } = opened;
   const startedAt = performance.now();
   const emit = guarded(send, replyId);
   const stats: Stats = {};
+  const retrieval: Retrieval = {};
 
   let ending: Ending;
   try {
-    ending = await createAnswer(opened, emit, stats, signal);
+    ending = await createAnswer(opened, emit, stats, retrieval, signal);
   } catch (error) {
     logger.error({ replyId, err: error }, "Answering failed");
     stats.errorCode = "INTERNAL_ERROR";
@@ -375,9 +442,24 @@ export async function writeAnswer(
   } catch (error) {
     logger.error({ ...fields(), err: error }, "The reply could not be saved");
     emit(errorEvent("INTERNAL_ERROR"));
-    return;
+    return errorResult({ errorCode: "INTERNAL_ERROR" }, retrieval);
   }
 
   logger.info(fields(), "Answer saved");
-  emit(ending.outcome === "error" ? errorEvent(ending.code) : toDone(ending));
+  if (ending.outcome === "error") {
+    emit(errorEvent(ending.code));
+    return errorResult(stats, retrieval);
+  }
+
+  emit(toDone(ending));
+  return {
+    ...ending,
+    // Every such answer was searched.
+    chunks: retrieval.chunks!,
+    usage: {
+      embeddingTokens: stats.embeddingTokens!,
+      inputTokens: stats.inputTokens ?? 0,
+      outputTokens: stats.outputTokens ?? 0,
+    },
+  };
 }
