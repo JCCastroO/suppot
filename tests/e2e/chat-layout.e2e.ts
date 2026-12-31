@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
   addEvent,
+  chatStates,
   controlAnswer,
   heldQuestion,
   holdChatState,
@@ -84,7 +85,7 @@ test("a rail beside the conversation, and the composer at the bottom", async ({
   expect(bottom.y - (last.y + last.height)).toBeLessThanOrEqual(1);
 });
 
-for (const state of ["empty", "searching", "streaming", "answered"] as const) {
+for (const state of chatStates) {
   test(`the state "${state}" does not scroll sideways`, async ({ page }) => {
     await holdChatState(page, state);
 
