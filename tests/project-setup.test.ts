@@ -96,6 +96,30 @@ describe("project setup", () => {
     expect(read("src/app/(public)/page.tsx")).not.toContain("dark:");
   });
 
+  it("has none of the SVG files of create-next-app, and no reference", () => {
+    const files = ["file", "globe", "next", "vercel", "window"].map(
+      (name) => `${name}.svg`,
+    );
+    for (const file of files) {
+      expect(existsSync(new URL(`public/${file}`, root))).toBe(false);
+    }
+    // git grep exits 1 when nothing matches.
+    const patterns = files.flatMap((file) => ["-e", `/${file}`]);
+    const search = spawnSync(
+      "git",
+      ["grep", "--untracked", "--fixed-strings", ...patterns, "--", "src"],
+      { cwd: root },
+    );
+    expect(search.status).toBe(1);
+  });
+
+  it("leaves the font of the body to Tailwind, which uses Geist", () => {
+    const css = read("src/app/globals.css");
+
+    expect(css).not.toContain("font-family");
+    expect(css).toContain("--font-sans: var(--font-geist-sans);");
+  });
+
   it("loads fonts from local files", () => {
     const layout = read("src/app/layout.tsx");
 
