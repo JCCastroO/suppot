@@ -26,6 +26,7 @@ const browserFiles = [
   "./ui/chat-state.ts",
   "./ui/chat-texts.ts",
   "./ui/read-events.ts",
+  "./ui/source-panel.tsx",
   "./ui/turnstile-script.ts",
   "./ui/use-chat.ts",
   "./ui/use-turnstile.ts",
