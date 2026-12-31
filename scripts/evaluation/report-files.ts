@@ -1,13 +1,24 @@
 // The files of a report: the JSON of the run data, which a person reviews, and
 // the Markdown rendered from it.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { err, ok, type Result } from "@/shared/lib/result";
 
 import { renderReport } from "./report";
 import { parseRun, toReportJson, type Run } from "./run-schema";
+
+/** Writes a new file. False when there is one already, which stays. */
+function created(path: string, text: string): boolean {
+  try {
+    writeFileSync(path, text, { flag: "wx" });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+}
 
 /**
  * Writes both files of a run in `folder`, named by the start of the run in UTC
@@ -23,12 +34,11 @@ export function saveReport(folder: string, run: Run, label: string) {
     const base = join(folder, `${time}Z-${label}${suffix}`);
     const json = `${base}.json`;
     const markdown = `${base}.md`;
-    if (existsSync(json) || existsSync(markdown)) continue;
-
-    // "wx" fails on a file that is there.
-    writeFileSync(json, toReportJson(run), { flag: "wx" });
-    writeFileSync(markdown, renderReport(run), { flag: "wx" });
-    return { json, markdown };
+    // No check before the write: another run could take the name in between.
+    if (!created(json, toReportJson(run))) continue;
+    if (created(markdown, renderReport(run))) return { json, markdown };
+    // Both files have the same name, so this one goes too.
+    rmSync(json);
   }
 }
 
