@@ -682,6 +682,8 @@ it("gives after() a promise that includes the settlement", async () => {
     );
     [ending] = endings();
     void ending.then(() => (ended = true));
+    // An abort during the search would end the answer with no settlement.
+    await vi.waitFor(() => expect(providerCalls).toContain("streamAnswer"));
     // The paused provider ignores the signal and completes its answer.
     request.abort();
     provider.release();
