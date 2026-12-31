@@ -31,6 +31,7 @@ describe("error mapping", () => {
     ["LIMIT_REACHED", 429],
     ["EMBEDDING_FAILED", 502],
     ["SERVICE_UNAVAILABLE", 503],
+    ["DEMO_PAUSED", 503],
     ["PROCESSING_TIMEOUT", 504],
   ])("maps %s to %i", async (code, status) => {
     const response = respond(code, "Explained.");
