@@ -93,6 +93,9 @@ export const runData = (...questions: object[]) => ({
   durationMs: 42_000,
   configuration: {
     questionSet: "questions.json",
+    questionSetHash: "0".repeat(64),
+    gitCommit: "a".repeat(40),
+    uncommittedChanges: false,
     aiProvider: "openai",
     answerModel: "gpt-6-luna",
     reasoningEffort: "none",
@@ -101,6 +104,13 @@ export const runData = (...questions: object[]) => ({
     topK: 5,
     minSimilarity: 0.3,
     maxChunkTokens: 500,
+    documents: [
+      {
+        name: "refund-policy.pdf",
+        pageCount: 2,
+        importedAt: "2026-12-30T09:00:00.000Z",
+      },
+    ],
   },
   questions,
 });
