@@ -2,8 +2,19 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ChatSource } from "../chat-events";
 import { ChatPanel } from "./chat-panel";
 import type { Turnstile, WidgetOptions } from "./turnstile-script";
+
+// jsdom has no modal dialogs.
+Object.assign(HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+  },
+});
 
 const siteKey = "1x00000000000000000000AA";
 const token = "token-of-the-widget";
@@ -42,11 +53,16 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+/** Lets `ms` pass with fake timers, and one task without them. */
+const settle = (ms = 0) =>
+  act(async () => {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+    else await new Promise<void>((resolve) => setTimeout(resolve));
+  });
 /** What the widget does once the visitor is verified. */
 const passBotCheck = async () => {
   widgets.at(-1)!.options.callback(token);
@@ -76,8 +92,11 @@ const press = async (init: object = {}) => {
 };
 const sentBodies = () =>
   fetchMock.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
+// An exchange is a list item: its question, and then its answer.
 const sentQuestions = () =>
-  screen.queryAllByRole("listitem").map((item) => item.textContent);
+  screen
+    .queryAllByRole("listitem")
+    .map((item) => item.firstElementChild!.textContent);
 
 async function mount() {
   const view = render(<ChatPanel siteKey={siteKey} />);
@@ -295,5 +314,235 @@ describe("the container of the widget", () => {
     act(() => widgets[0].options["before-interactive-callback"]());
     expect(container.isConnected).toBe(true);
     expect(hidden(container)).toBe(false);
+  });
+});
+
+const startBlock = block("start", {
+  conversationId,
+  messageId: conversationId,
+});
+const delta = (text: string) => block("delta", { text });
+const done = (
+  content: string,
+  sources: ChatSource[] = [],
+  outcome: "answered" | "not_found" = "answered",
+) => block("done", { outcome, content, sources });
+
+const searching = "Searching the documents...";
+const slowStart = "Waking up the demo. This can take a few seconds.";
+const stopButton = () => screen.queryByRole("button", { name: "Stop" });
+/** The answer of the exchange, without its question. */
+const answer = (index = 0) => {
+  const [, ...rest] = screen.getAllByRole("listitem")[index].children;
+  return rest.map((element) => element.textContent).join("");
+};
+
+/** Sends a question, and passes the bot check of a first one. */
+async function ask(question = "Hello?") {
+  const checked = widgets.length > 0;
+  type(question);
+  await press();
+  if (!checked) await passBotCheck();
+}
+
+describe("an answer as it arrives", () => {
+  it("shows searching, then a slow start, then the text", async () => {
+    vi.useFakeTimers();
+    await mount();
+
+    await ask();
+    expect(answer()).toBe(searching);
+
+    await settle(2999);
+    expect(answer()).toBe(searching);
+
+    await settle(1);
+    expect(answer()).toBe(slowStart);
+
+    await sendBlocks(startBlock, delta("Worn shoes "));
+    expect(answer()).toBe("Worn shoes ");
+
+    await sendBlocks(delta("stay [1]."));
+    expect(answer()).toBe("Worn shoes stay [1].");
+    // A citation is a button only once the answer is finished.
+    expect(screen.queryByRole("button", { name: /^Source/ })).toBeNull();
+  });
+
+  it("goes on searching once start has arrived", async () => {
+    vi.useFakeTimers();
+    await mount();
+    await ask();
+
+    await sendBlocks(startBlock);
+    await settle(10_000);
+
+    expect(answer()).toBe(searching);
+  });
+
+  it("replaces the streamed text with the content of done", async () => {
+    await mount();
+    await ask();
+    await sendBlocks(startBlock, delta("Draft text [9]."));
+
+    await sendBlocks(done("Checked text."));
+
+    expect(answer()).toBe("Checked text.");
+  });
+});
+
+describe("the stop button", () => {
+  it("is visible from sending until the answer ends", async () => {
+    await mount();
+    expect(stopButton()).toBeNull();
+
+    // While the bot check runs.
+    type("Hello?");
+    await press();
+    expect(stopButton()!.getAttribute("type")).toBe("button");
+    await passBotCheck();
+    for (const blocks of [[], [startBlock], [delta("No")]]) {
+      await sendBlocks(...blocks);
+      expect(stopButton()).not.toBeNull();
+    }
+
+    await sendBlocks(done("No."));
+
+    expect(stopButton()).toBeNull();
+  });
+
+  it("goes when the answer fails", async () => {
+    await mount();
+    await ask();
+
+    await sendBlocks(
+      startBlock,
+      block("error", {
+        code: "ANSWER_FAILED",
+        message: "We couldn't answer right now. Try again.",
+        retryable: true,
+      }),
+    );
+
+    expect(stopButton()).toBeNull();
+  });
+
+  it("stops the wait for the bot check", async () => {
+    await mount();
+    type("Hello?");
+    await press();
+
+    fireEvent.click(stopButton()!);
+    await settle();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(stopButton()).toBeNull();
+    expect(answer()).toBe("");
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("stops the answer and keeps the text so far", async () => {
+    await mount();
+    await ask();
+    await sendBlocks(startBlock, delta("Worn"));
+    const signal = fetchMock.mock.calls[0][1]!.signal!;
+
+    fireEvent.click(stopButton()!);
+    await settle();
+
+    expect(signal.aborted).toBe(true);
+    expect(answer()).toBe("Worn");
+    expect(stopButton()).toBeNull();
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("gives the focus to the input when the answer ends under it", async () => {
+    await mount();
+    await ask();
+    stopButton()!.focus();
+
+    await sendBlocks(startBlock, done("No."));
+
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("takes no focus from elsewhere when the answer ends", async () => {
+    await mount();
+    await ask();
+    input().blur();
+
+    await sendBlocks(startBlock, done("No."));
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("the citations of a finished answer", () => {
+  const source = (
+    citationNumber: number,
+    documentName: string,
+    page: number,
+  ): ChatSource => ({
+    citationNumber,
+    documentName,
+    page,
+    excerpt: `Excerpt of ${documentName}.`,
+  });
+  const refunds = source(1, "refund-policy.pdf", 2);
+  const shipping = source(2, "shipping-policy.pdf", 5);
+  const warranty = source(1, "warranty.pdf", 3);
+
+  function expectPanel(button: string, shown: ChatSource) {
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    const panel = screen.getByRole("dialog", {
+      name: shown.documentName,
+      description: `Page ${shown.page}`,
+    });
+    expect(panel.textContent).toContain(shown.excerpt);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
+
+  it("each open their own source, in each answer", async () => {
+    await mount();
+    await ask("First?");
+    await sendBlocks(startBlock, done("A [1]. B [2].", [refunds, shipping]));
+    await ask("Second?");
+    await sendBlocks(startBlock, done("C [1].", [warranty]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    expectPanel("Source 2: shipping-policy.pdf, page 5", shipping);
+    expectPanel("Source 1: warranty.pdf, page 3", warranty);
+    expectPanel("Source 1: refund-policy.pdf, page 2", refunds);
+  });
+});
+
+describe("a not_found answer", () => {
+  const content = "I couldn't find this in the help documents.";
+
+  it("shows the message and the support contact, not as an alert", async () => {
+    await mount();
+    await ask();
+
+    await sendBlocks(startBlock, done(content, [], "not_found"));
+
+    expect(screen.getByText(content)).toBeDefined();
+    expect(
+      screen
+        .getByRole("link", { name: "support@northwind-outfitters.example" })
+        .getAttribute("href"),
+    ).toBe("mailto:support@northwind-outfitters.example");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is the only answer with the support contact", async () => {
+    await mount();
+    await ask();
+
+    await sendBlocks(startBlock, done("Yes."));
+
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
