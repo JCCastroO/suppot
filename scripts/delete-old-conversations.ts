@@ -11,8 +11,10 @@ import { runCommand } from "./run-command";
 
 runCommand(async () => {
   // It takes none: someone who adds one, such as --dry-run, expects another
-  // thing than a deletion.
-  if (process.argv.length > 2) {
+  // thing than a deletion. Without a `--` before it, npm keeps --dry-run for
+  // itself and only sets this variable.
+  const isDryRun = process.env.npm_config_dry_run === "true";
+  if (process.argv.length > 2 || isDryRun) {
     console.error("Usage: npm run conversations:delete-old");
     return false;
   }

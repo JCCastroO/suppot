@@ -105,12 +105,15 @@ describe("npm run conversations:delete-old", { timeout: 90_000 }, () => {
   it("deletes nothing when it is given an argument", async () => {
     await addConversation("91 days");
 
-    const result = await run(" -- --dry-run");
+    // Without the `--`, npm keeps the flag and the script gets no argument.
+    for (const args of [" -- --dry-run", " --dry-run"]) {
+      const result = await run(args);
 
-    expect(result.succeeded).toBe(false);
-    expect(result.output.trim()).toBe(
-      "Usage: npm run conversations:delete-old",
-    );
+      expect(result.succeeded, args).toBe(false);
+      expect(result.output.trim(), args).toBe(
+        "Usage: npm run conversations:delete-old",
+      );
+    }
     expect(
       await query(
         "SELECT count(*)::int AS n FROM conversations WHERE created_at < now() - interval '90 days'",
