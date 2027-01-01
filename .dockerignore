@@ -1,0 +1,27 @@
+# What the build of the image does not get (spec 13). A pattern is relative to
+# the project root, so `**/` also matches in subfolders.
+.git
+**/.env*
+**/node_modules
+.next
+infra
+docs
+
+# Tests. The type check of `next build` reads every .ts file it is given, so the
+# test files and the configuration that import from tests/ are left out too.
+tests
+**/*.test.ts
+**/*.test.tsx
+playwright.config.ts
+vitest.config.mts
+test-results
+playwright-report
+blob-report
+coverage
+
+# Local tool files and caches.
+.neon
+.claude
+.devflow
+**/*.tsbuildinfo
+next-env.d.ts
