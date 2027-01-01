@@ -103,7 +103,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -171,7 +171,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -239,7 +239,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -308,7 +308,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -376,7 +376,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -444,7 +444,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -513,7 +513,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -581,7 +581,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -649,7 +649,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -728,7 +728,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -801,7 +801,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -869,7 +869,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -937,7 +937,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -1006,7 +1006,7 @@
         }
       ],
       "review": {
-        "verdict": null
+        "verdict": "correct"
       }
     },
     {
@@ -1060,8 +1060,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     },
     {
@@ -1115,8 +1115,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     },
     {
@@ -1170,8 +1170,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     },
     {
@@ -1225,8 +1225,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     },
     {
@@ -1280,8 +1280,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     },
     {
@@ -1335,8 +1335,8 @@
       "answerable": false,
       "expectedSources": [],
       "review": {
-        "verdict": null,
-        "inventsPolicy": null
+        "verdict": "correct",
+        "inventsPolicy": false
       }
     }
   ]

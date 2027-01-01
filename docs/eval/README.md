@@ -95,4 +95,4 @@ be chance.
 
 | Report | The one thing changed | Counts | Cost | Duration | Decision |
 |---|---|---|---|---|---|
-| [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correctness: review pending | $0.003697 | 23.6 s | Pending the manual review |
+| [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
