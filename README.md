@@ -312,9 +312,9 @@ npm start
 
 - `standalone:assemble` copies `.next/static` and `public/` into
   `.next/standalone`, which the build leaves out. Run it after each build.
-- `npm start` reads the env files of the project, such as `.env.local`, as
-  `npm run dev` does, and then runs `.next/standalone/server.js`. A variable that
-  is already set wins. Without `npm start`, `node .next/standalone/server.js`
+- `npm start` reads the production env files of the project (`.env.local`,
+  `.env.production` and `.env`, but not `.env.development`), and then runs
+  `.next/standalone/server.js`. A variable that is already set wins. Without `npm start`, `node .next/standalone/server.js`
   does not read `.env.local`.
 - The server listens on port 3000 of every interface. `PORT` and `HOSTNAME`
   change that. `server.js` takes no command-line flags, and a `HOSTNAME` that

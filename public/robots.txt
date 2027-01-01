@@ -1,4 +1,2 @@
-# Allows every crawler, as no file would. It also keeps public/ in Git, which
-# the standalone build needs (spec 13). The admin pages send noindex.
 User-agent: *
 Allow: /

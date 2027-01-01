@@ -1,6 +1,6 @@
 // `npm start`: runs the standalone server with the env files of the project,
-// which server.js does not read: it changes to its own folder. They are loaded
-// as `next dev` loads them, so a `\$` in them means `$`. The container starts
+// which server.js does not read: it changes to its own folder. Next.js loads
+// them, in production mode, so a `\$` in them means `$`. The container starts
 // server.js itself (ADR 0029). It takes the project folder, which only the
 // tests give.
 import { createRequire } from "node:module";
