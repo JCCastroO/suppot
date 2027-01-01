@@ -168,13 +168,14 @@ export async function insertConversation({
   });
 }
 
-/** What identifies the visitors: their ids and what their limits count. */
+/** The ids of the visitors and the hashes of their addresses, unprefixed. */
 export async function visitorIdentifiers(): Promise<string[]> {
   const { rows } = await withClient((client) =>
     client.query<{ value: string }>(
       `SELECT visitor_id::text AS value FROM conversations
        UNION
-       SELECT subject FROM usage_daily WHERE subject <> 'global'`,
+       SELECT regexp_replace(subject, '^(ip|visitor):', '')
+       FROM usage_daily WHERE subject <> 'global'`,
     ),
   );
 

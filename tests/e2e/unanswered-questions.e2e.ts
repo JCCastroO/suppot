@@ -171,6 +171,7 @@ test("a question asked through the chat appears, without its reply", async ({
   const identifiers = await visitorIdentifiers();
   // The visitor's id, and the hash that the limit of an address counts.
   expect(identifiers.length).toBeGreaterThanOrEqual(2);
+  expect(identifiers).toContainEqual(expect.stringMatching(/^[0-9a-f]{64}$/));
   for (const identifier of identifiers) {
     expect(html).not.toContain(identifier);
   }
