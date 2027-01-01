@@ -23,7 +23,7 @@ All are pinned at install to an exact version, as in ADR 0009. The versions, and
 
 **Server under test.** Playwright runs `next build` and `next start` on a port of its own and never reuses a running server. The host is `localhost`, because browsers accept a `Secure` cookie there without HTTPS.
 
-**Environment.** `next build` and `next start` read `.env.local`, but a variable that is already set wins, even when it is empty, and the app treats an empty value as unset (ADR 0007). So the harness sets every variable named in `.env.example` to an empty value, and then its own values. `AI_PROVIDER` is `fake`. `DATABASE_URL` points to a closed port until a test needs a database, so the tests need no Docker. Replaced by [ADR 0019](0019-database-for-end-to-end-tests.md): each run now starts its own database, so `npm run test:e2e` needs Docker.
+**Environment.** `next build` and `next start` read `.env.local`, but a variable that is already set wins, even when it is empty, and the app treats an empty value as unset (ADR 0007). Being already set does not protect a value from change: when an env file names the same variable, `@next/env` applies `$` expansion to the value already set, once for each file that names it. An Argon2id hash does not survive that, and escaping its `$` would leave the backslashes when no file names it. So the harness also sets `__NEXT_PROCESSED_ENV`, with which `@next/env` loads no env file: the server gets the values as set, whatever the developer's files hold. The harness sets every variable named in `.env.example` to an empty value, and then its own values. `AI_PROVIDER` is `fake`. `DATABASE_URL` points to a closed port until a test needs a database, so the tests need no Docker. Replaced by [ADR 0019](0019-database-for-end-to-end-tests.md): each run now starts its own database, so `npm run test:e2e` needs Docker.
 
 **Component tests** opt in to the DOM with the comment `// @vitest-environment jsdom` in their file. All other tests keep the Node environment.
 
@@ -42,6 +42,7 @@ All are pinned at install to an exact version, as in ADR 0009. The versions, and
 
 ## Consequences
 
+- `__NEXT_PROCESSED_ENV` is internal to Next.js, not a documented setting. It was checked on 16.5.3. A Vitest test loads the values of the harness with the installed `@next/env`, so an upgrade that changes this fails the test.
 - The app is built twice in CI, in `build` and in `e2e`.
 - axe finds only part of the accessibility problems. Keyboard use is tested separately.
 - With Cache Components, pages already visited stay hidden in the DOM. Tests use `getByRole` or filter by visibility.
