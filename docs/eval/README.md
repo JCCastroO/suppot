@@ -115,5 +115,5 @@ changed no code, and no new run was made (issue #152).
 
 `refund-fee-abroad` and `refund-damaged-item` have the expected page at rank 2.
 That is not a failure: the page was retrieved and cited. The page at rank 1 also
-speaks of returns or faulty products, and scores 0.0014 and 0.0118 higher.
+speaks of returns or faulty products, and scores 0.0015 and 0.0118 higher.
 Whether other chunks would change the order was not tested.
