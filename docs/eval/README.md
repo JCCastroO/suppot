@@ -117,3 +117,35 @@ changed no code, and no new run was made (issue #152).
 That is not a failure: the page was retrieved and cited. The page at rank 1 also
 speaks of returns or faulty products, and scores 0.0015 and 0.0118 higher.
 Whether other chunks would change the order was not tested.
+
+### Number of chunks: trying 3 instead of 5
+
+Written before the run (issue #153). The one thing changed is
+`RETRIEVAL_TOP_K`, from 5 to 3.
+
+**Reason.** The [baseline](2026-12-31T20-17-13Z-baseline.md) has no retrieval
+failure, so a lower K is tried to save cost. Every expected page is at rank 1 or
+2, and so is every cited page. The expected page at rank 2 is that of
+`refund-fee-abroad` and `refund-damaged-item`, and page 1 for
+`warranty-no-repair-no-replacement`, whose two expected pages are at ranks 1 and
+2. A K of 2 would leave no margin; 3 leaves one chunk.
+
+**Size of the database.** The four PDFs give 8 chunks, one per page. A K of 5
+returns 5 of them (62.5%), and a K of 3 returns 3 (37.5%). The search also adds
+the first chunk of the next page when the best match is the last chunk of its
+page, so a K of 3 can return 4 chunks (50%). A K of 5 could return 6 in the same
+way, but every baseline search returned exactly 5.
+
+**Expected.** Fewer input tokens and a lower cost. The baseline used 33,996
+input tokens, cost $0.003697 and took 23.6 s.
+
+**Caveat.** With so few chunks, a higher K cannot show much, so the lower K is
+the useful experiment. But a K chosen here may be too low for a real company
+with more documents.
+
+**How it will be decided.** The run is reviewed by hand, and its counts, tokens,
+cost and duration are compared with those of the baseline. The rule in
+[Adopting a change](#adopting-a-change) asks that at least one of the counts
+gets better, which cannot happen after a perfect baseline. Issue #153 says that
+a lower number of chunks becomes the default only if no question gets worse.
+Otherwise the default stays 5. No answer of an adopted run may invent a policy.
