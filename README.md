@@ -298,6 +298,30 @@ Its questions count toward the monthly cost cap of that database, with no bot
 check and no daily limit. At the cap the run stops as incomplete. It exits with
 a non-zero code unless every question was answered or refused.
 
+## Production build
+
+The build is a standalone server (`output: "standalone"`), which the production
+image and the end-to-end tests run. To run it locally, with the database and the
+variables of the sections above:
+
+```bash
+npm run build
+npm run standalone:assemble
+npm start
+```
+
+- `standalone:assemble` copies `.next/static` and `public/` into
+  `.next/standalone`, which the build leaves out. Run it after each build.
+- `npm start` reads the env files of the project, such as `.env.local`, as
+  `npm run dev` does, and then runs `.next/standalone/server.js`. A variable that
+  is already set wins. Without `npm start`, `node .next/standalone/server.js`
+  does not read `.env.local`.
+- The server listens on port 3000 of every interface. `PORT` and `HOSTNAME`
+  change that. `server.js` takes no command-line flags, and a `HOSTNAME` that
+  your shell exports also counts.
+- The build copies `.env` and `.env.production`, when they exist, into
+  `.next/standalone`. Do not share that folder: it can hold secrets.
+
 ## Tests
 
 - `npx vitest run` runs all tests. It needs Docker, because the integration
@@ -314,7 +338,8 @@ npx playwright install chromium
 
 On Linux, add `--with-deps` to also install its system packages.
 
-`npm run test:e2e` builds the app, starts it on `http://localhost:3100` and runs
+`npm run test:e2e` builds the app, assembles it, starts its standalone server on
+`http://localhost:3100` and runs
 the tests of `tests/e2e/` (`*.e2e.ts`) in Chromium. It fails when something else
 already uses the port. **It needs Docker**: each run starts its own PostgreSQL
 with pgvector, applies the migrations and removes it afterwards
