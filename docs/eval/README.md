@@ -99,6 +99,7 @@ be chance.
 | [top-k-3](2027-01-01T13-04-13Z-top-k-3.md) | `RETRIEVAL_TOP_K` 3 instead of 5 | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.002454 | 20.6 s | Rejected: the default stays 5 |
 | [plain-text](2027-01-01T13-42-47Z-plain-text.md) | Prompt `answer-2` instead of `answer-1` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003737 | 22.8 s | Adopted, by an [exception](#answer-prompt-plain-text) for this change |
 | [plain-text-confirmation](2027-01-01T13-43-25Z-plain-text-confirmation.md) | Nothing: the second run of `answer-2` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003734 | 21.0 s | Confirms `answer-2` |
+| [reasoning-low](2027-01-01T14-25-52Z-reasoning-low.md) | `OPENAI_REASONING_EFFORT` `low` instead of `none` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003736 | 23.1 s | [Rejected](#reasoning-effort-trying-low-instead-of-none): the default stays `none` |
 
 ### Extraction and chunking after the baseline
 
@@ -269,3 +270,44 @@ output tokens, which were probably cut off, are compared.
 run shows that the limit was reached, that error is a result of `low`, and `low`
 is rejected. The run is not repeated for it. Any other error means that the run
 is repeated.
+
+**Result: rejected.** The default stays `none`, and no code changed. Compared
+with the `none` side:
+
+| | `none` (baseline of this trial) | `none`, second run | `low` |
+|---|---|---|---|
+| Counts | See the run log | The same | The same |
+| Input tokens | 34,439 | 34,433 | 34,439 |
+| Output tokens | 552 | 548 | 548 |
+| Most output tokens of one call | 66 | 66 | 66 |
+| Calls that used all 400 output tokens | 0 of 21 | 0 of 21 | 0 of 21 |
+| Errors | 0 | 0 | 0 |
+| Answers with Markdown | 0 | 0 | 0 |
+| Embedding tokens | 280 | 280 | 280 |
+| Cost | $0.003737 | $0.003734 | $0.003736 |
+| Duration | 22.8 s | 21.0 s | 23.1 s |
+
+The calls are the 20 questions and the previous question of the follow-up. The
+question whose best score is below the threshold calls no answer model.
+
+- The quality is equal, so no count got better, and the rule in
+  [Adopting a change](#adopting-a-change) was not met. With equal quality,
+  `none` stays.
+- The expected rise in output tokens did not happen. Reasoning tokens are part of
+  the output tokens, and 548 is what the second `none` run used. Per question,
+  `low` differs from the first `none` run by 7 tokens fewer to 3 more. The
+  report says that the effort was `low`, but it does not save reasoning tokens
+  on their own, so it cannot show whether the model reasoned at all, or why not.
+- So this run does not show what `low` costs, or whether it can cut an answer,
+  on harder questions or longer documents.
+- The run logged no warning or error, so no answer was cut off.
+- An AI compared the answers with the documents and marked all 20 "correct". The
+  owner's confirmation of these verdicts is requested separately.
+  `refund-fee-abroad` and `warranty-coverage` were judged as in the baseline.
+- The documents were not imported again. The local database held those of the
+  import of 13:03 UTC, made for the
+  [top-k-3 run](2027-01-01T13-04-13Z-top-k-3.md), not the later one of the
+  `none` runs. The four PDFs and the code that imports them are the same, and
+  the text of the 8 chunks is the same as in the `none` report. The similarity
+  scores differ from those of that report by less than 0.0001.
+- As the change was rejected, there was no second run.
