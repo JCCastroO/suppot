@@ -313,3 +313,42 @@ question whose best score is below the threshold calls no answer model.
   the text of the 8 chunks is the same as in the `none` report. The similarity
   scores differ from those of that report by less than 0.0001.
 - As the change was rejected, there was no second run.
+
+### Final check: the 20 questions and the 5 held-out ones
+
+Written before the runs (issue #157). Nothing is changed for them. They measure
+the final configuration on the 20 questions, and on the 5 questions of
+`held-out-questions.json`, which were kept apart from the tuning. No report of
+an earlier run of those 5 is in this folder.
+
+**What is run.** Each set once, both from the same commit, with no change in
+between:
+
+```
+npm run eval -- --label final
+npm run eval -- --held-out --label final-held-out
+```
+
+**Configuration.** The defaults, with no override: provider `openai`, prompt
+`answer-2`, reasoning effort `none`, `RETRIEVAL_TOP_K` 5 and
+`RETRIEVAL_MIN_SIMILARITY` 0.3.
+
+**Database.** The default local database, which holds the four PDFs imported on
+2027-01-01 at 13:03 UTC, with the real provider. The code that imports them has
+not changed since. They are not imported again.
+
+**How it will be judged.**
+
+- Each run is reviewed by hand as in [Manual review](#manual-review). Every
+  answer is compared with the text of the documents.
+- The held-out results are reported apart, as counts of 5, and are never added
+  to the counts of the 20.
+- Each of the 6 unanswerable answers of the 20, and of the 2 of the 5 held-out
+  ones, is checked for an invented policy. If one invents a policy, a follow-up
+  issue is opened, which also asks for 5 new held-out questions, and spec 11 is
+  not marked done.
+- Every answer is checked for Markdown. Numbered steps, one on each line, are not
+  counted. If an answer has Markdown, a follow-up issue is opened.
+- Whatever the results, nothing is tuned in this issue.
+- A run is not repeated because of what the model answered. Only an error of the
+  infrastructure could justify a repeat.
