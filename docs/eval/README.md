@@ -119,15 +119,6 @@ That is not a failure: the page was retrieved and cited. The page at rank 1 also
 speaks of returns or faulty products, and scores 0.0015 and 0.0118 higher.
 Whether other chunks would change the order was not tested.
 
-### Similarity threshold: no run
-
-`RETRIEVAL_MIN_SIMILARITY` stays at 0.3, and no run was made for it (issue
-#154). A report saves the best score of each question, even below the threshold,
-so the [baseline](2026-12-31T20-17-13Z-baseline.md) is enough to count what other
-values would block. No count can get better than in the baseline, so no other
-value could meet the rule in [Adopting a change](#adopting-a-change). The scores
-and the reasons are in [ADR 0027](../adr/0027-similarity-threshold.md).
-
 ### Number of chunks: trying 3 instead of 5
 
 Written before the run (issue #153). The one thing changed is
@@ -182,3 +173,12 @@ baseline, the last adopted run:
   returns 5 of them (62.5%).
 - The documents were imported again for this run, with the same code. As the
   change was rejected, there was no second run.
+
+### Similarity threshold: no run
+
+`RETRIEVAL_MIN_SIMILARITY` stays at 0.3, and no run was made for it (issue
+#154). A report saves the best score of each question, even below the threshold,
+so the [baseline](2026-12-31T20-17-13Z-baseline.md) is enough to count what other
+values would block. No count can get better than in the baseline, so no other
+value could meet the rule in [Adopting a change](#adopting-a-change). The scores
+and the reasons are in [ADR 0027](../adr/0027-similarity-threshold.md).
