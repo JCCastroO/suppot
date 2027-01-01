@@ -135,7 +135,7 @@ failure, so a lower K is tried to save cost. Every expected page is at rank 1 or
 returns 5 of them (62.5%), and a K of 3 returns 3 (37.5%). The search also adds
 the first chunk of the next page when the best match is the last chunk of its
 page, so a K of 3 can return 4 chunks (50%). A K of 5 could return 6 in the same
-way, but every baseline search returned exactly 5.
+way, but in the baseline each of the 20 questions got exactly 5.
 
 **Expected.** Fewer input tokens and a lower cost. The baseline used 33,996
 input tokens, cost $0.003697 and took 23.6 s.
@@ -169,7 +169,7 @@ baseline, the last adopted run:
   [Adopting a change](#adopting-a-change) was not met.
 - The saving is about $0.00006 per question. It does not outweigh the risk in the
   caveat above: 3 chunks may be too few for a company with more documents.
-- Every search returned exactly 3 of the 8 chunks (37.5%). The chosen K of 5
+- Each of the 20 questions got exactly 3 of the 8 chunks (37.5%). The chosen K of 5
   returns 5 of them (62.5%).
 - The documents were imported again for this run, with the same code. As the
   change was rejected, there was no second run.
