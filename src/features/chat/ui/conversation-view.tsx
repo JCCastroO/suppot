@@ -6,6 +6,7 @@ import type {
   ConversationReply,
   SavedSource,
 } from "../server/conversation-history";
+import { storedText } from "./stored-text";
 import { UtcTime } from "./utc-time";
 
 const outcomes: Record<ConversationReply["outcome"], string> = {
@@ -13,9 +14,6 @@ const outcomes: Record<ConversationReply["outcome"], string> = {
   not_found: "Not found",
   error: "Error",
 };
-
-/** Keeps the line breaks, and wraps text without spaces. */
-const storedText = "whitespace-pre-wrap wrap-anywhere";
 
 function Source({ source }: { source: SavedSource }) {
   const { citationNumber, documentName, page, excerpt, score } = source;
