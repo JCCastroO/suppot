@@ -303,7 +303,7 @@ question whose best score is below the threshold calls no answer model.
   on harder questions or longer documents.
 - The run logged no warning or error, so no answer was cut off.
 - An AI compared the answers with the documents and marked all 20 "correct". The
-  owner's confirmation of these verdicts is requested separately.
+  owner of the project confirmed the verdicts.
   `refund-fee-abroad` and `warranty-coverage` were judged as in the baseline.
 - The documents were not imported again. The local database held those of the
   import of 13:03 UTC, made for the
