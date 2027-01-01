@@ -57,11 +57,28 @@ Change one thing per run and keep the result of each run.
 
 ## Acceptance criteria
 
-- [ ] `npm run eval` creates a Markdown and a JSON report in `docs/eval/`.
-- [ ] The report lists each failure with the retrieved pages and scores.
-- [ ] The baseline is committed before any tuning.
-- [ ] The chosen threshold is explained in an ADR with data.
-- [ ] No answer invents a policy in the 6 unanswerable questions.
+- [x] `npm run eval` creates a Markdown and a JSON report in `docs/eval/`.
+  Evidence: the final run saved a
+  [Markdown](../eval/2027-01-01T14-48-18Z-final.md) and a
+  [JSON](../eval/2027-01-01T14-48-18Z-final.json) report, and
+  [eval-script.integration.test.ts](../../tests/eval-script.integration.test.ts)
+  runs the command.
+- [x] The report lists each failure with the retrieved pages and scores.
+  Evidence: no real run had a failure, so no saved report shows one. The test
+  "lists for each failure the question, the pages, the outcome and the answer"
+  in [report.test.ts](../../scripts/evaluation/report.test.ts) checks the
+  retrieved pages and their scores, as written by
+  [report.ts](../../scripts/evaluation/report.ts).
+- [x] The baseline is committed before any tuning.
+  Evidence: the [baseline report](../eval/2026-12-31T20-17-13Z-baseline.md), with
+  prompt `answer-1`, was committed in
+  [a310b25](https://github.com/JCCastroO/suppot/commit/a310b25), before the
+  commits of the tuning steps (issues #152 to #156).
+- [x] The chosen threshold is explained in an ADR with data.
+  Evidence: [ADR 0027](../adr/0027-similarity-threshold.md).
+- [x] No answer invents a policy in the 6 unanswerable questions.
+  Evidence: 0 of 6 in the [final run](../eval/2027-01-01T14-48-18Z-final.md), and
+  0 of 2 in the [held-out run](../eval/2027-01-01T14-48-44Z-final-held-out.md).
 
 ## Suggested PRs
 
