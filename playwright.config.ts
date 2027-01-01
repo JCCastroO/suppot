@@ -38,7 +38,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       // Not at the top level: that server would start before the global setup.
       webServer: {
-        command: `npm run build && npm run start -- --hostname localhost --port ${port}`,
+        // The server of the production image (spec 13). It takes its host and port
+        // from `env`.
+        command:
+          "npm run build && npm run standalone:assemble && node .next/standalone/server.js",
         // Waits for the port only: a server that answers 500 must fail a test,
         // not the start up with a timeout.
         port,
@@ -51,6 +54,8 @@ export default defineConfig({
           AI_PROVIDER: "fake",
           ...signInAdminEnv,
           ...testTurnstileEnv,
+          HOSTNAME: "localhost",
+          PORT: String(port),
           // Next.js then loads no env file. Otherwise it would apply $ expansion
           // to a value set here, when a file names its variable (ADR 0015).
           __NEXT_PROCESSED_ENV: "true",

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "standalone:assemble": "node scripts/assemble-standalone.mts",
+    "start": "node scripts/start-standalone.mts",
     "lint": "eslint",
     "test:e2e": "playwright test",
     "typecheck": "next typegen && tsc --noEmit",

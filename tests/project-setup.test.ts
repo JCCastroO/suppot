@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import nextConfig from "../next.config";
 import packageJson from "../package.json";
 import tsconfig from "../tsconfig.json";
 
@@ -56,6 +57,16 @@ describe("project setup", () => {
 
   it("has iron-session as a runtime dependency at an exact version", () => {
     expect(packageJson.dependencies["iron-session"]).toBe("9.1.1");
+  });
+
+  it("builds the standalone output, with a public/ folder to copy into it", () => {
+    expect(nextConfig.output).toBe("standalone");
+    // Git keeps no empty folder.
+    const { stdout } = spawnSync("git", ["ls-files", "public"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(stdout.trim()).not.toBe("");
   });
 
   it("keeps the App Router, strict mode, Tailwind and the @/* alias", () => {

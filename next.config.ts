@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // The production image and the end-to-end tests run server.js of this output
+  // (spec 13).
+  output: "standalone",
   // The PDF worker runs outside the bundle (ADR 0014), so its files and its
   // library are copied into the standalone output by name.
   outputFileTracingIncludes: {
