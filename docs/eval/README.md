@@ -182,3 +182,29 @@ so the [baseline](2026-12-31T20-17-13Z-baseline.md) is enough to count what othe
 values would block. No count can get better than in the baseline, so no other
 value could meet the rule in [Adopting a change](#adopting-a-change). The scores
 and the reasons are in [ADR 0027](../adr/0027-similarity-threshold.md).
+
+### Answer prompt: no run
+
+The prompt stays at `answer-1`, its text is unchanged, and no run was made for
+it (issue #155).
+
+**Failures that the prompt could cause: none.** The
+[baseline](2026-12-31T20-17-13Z-baseline.md) is still the last adopted run and
+the current configuration. Its answers are correct 20 of 20, its refusals are
+correct 6 of 6, with 0 wrong refusals of 14, the expected page is cited 14 of 14
+times, and 0 of 6 answers invent a policy. No count can get better, so no prompt
+change could meet the rule in [Adopting a change](#adopting-a-change).
+
+**One flaw that no metric counts.** Some answers contain Markdown bold, such as
+`**Sign in**`: `account-password-reset` in the
+[baseline](2026-12-31T20-17-13Z-baseline.md), and `account-password-reset` and
+`account-delete` in the rejected [top-k-3 run](2027-01-01T13-04-13Z-top-k-3.md).
+The chat shows an answer as plain text
+([answer-text.tsx](../../src/features/chat/ui/answer-text.tsx)), so a visitor
+sees the asterisks. The prompt does not ask for plain text, so it could be the
+cause.
+
+These answers are still marked "correct", and this flaw is not counted as a
+failure here. No change was made for it: none of the counts above would get
+better, so the rule would not adopt the change. Whether to fix it anyway is a
+separate decision, left to the owner of the project.
