@@ -51,6 +51,9 @@ export default defineConfig({
           AI_PROVIDER: "fake",
           ...signInAdminEnv,
           ...testTurnstileEnv,
+          // Next.js then loads no env file. Otherwise it would apply $ expansion
+          // to a value set here, when a file names its variable (ADR 0015).
+          __NEXT_PROCESSED_ENV: "true",
         },
       },
     },
