@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LogoutButton, requireAdmin } from "@/features/access";
@@ -17,21 +17,28 @@ export default function ConversationPage({ params }: Props) {
   );
 }
 
+// An unknown id is answered here and not with notFound(): Next.js sends a
+// not-found.tsx with every request of its route, also before the check.
 async function Conversation({ params }: Pick<Props, "params">) {
   const session = await requireAdmin();
   if (!session.ok) redirect("/admin/login");
 
   const { id } = await params;
   const conversation = await findConversation(id);
-  if (!conversation.ok) notFound();
 
   return (
     <>
       <AdminNav />
       <main className="flex flex-col items-start gap-6 p-8">
-        <h1 className="text-2xl font-semibold">Conversation</h1>
+        <h1 className="text-2xl font-semibold">
+          {conversation.ok ? "Conversation" : "Conversation not found"}
+        </h1>
         <LogoutButton />
-        <ConversationView conversation={conversation.value} />
+        {conversation.ok ? (
+          <ConversationView conversation={conversation.value} />
+        ) : (
+          <p>There is no conversation at this address.</p>
+        )}
       </main>
     </>
   );
