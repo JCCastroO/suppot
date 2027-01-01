@@ -322,6 +322,53 @@ npm start
 - The build copies `.env` and `.env.production`, when they exist, into
   `.next/standalone`. Do not share that folder: it can hold secrets.
 
+## Container image
+
+The `Dockerfile` builds the production image (spec 13): the standalone server on
+`node:<version of .nvmrc>-slim`, run as the non-root user `node` on port 3000.
+The build takes no argument and no variable, and the image holds no secret.
+
+```bash
+docker build -t suppot .
+```
+
+Every variable of the app is set when the container starts. To run it against the
+local database, with its migrations applied, put the variables in `.env.docker`,
+which Git and the build ignore:
+
+```bash
+# The database is reached by its name in compose.yaml, not on 127.0.0.1.
+DATABASE_URL=postgres://suppot:suppot@db:5432/suppot
+AI_PROVIDER=fake
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# The hash as it is, without quotes and without the \$ escapes of .env.local.
+ADMIN_PASSWORD_HASH=
+SESSION_SECRET=
+```
+
+```bash
+docker run --rm -p 3000:3000 --env-file .env.docker --network suppot_default suppot
+```
+
+`suppot_default` is the network of `compose.yaml` in a folder named `suppot`
+(`docker network ls` lists it). Then open `http://localhost:3000`.
+
+The container does not run migrations. The `docker` check of CI builds the image
+and runs `node tests/image/check-image.mts <image>`, which also works locally.
+
+### Health probes
+
+| Probe or check | Path |
+|---|---|
+| Startup | `/api/health` |
+| Liveness | `/api/health` |
+| Readiness | `/api/health` |
+| Manual and post-deploy check only | `/api/health/ready` |
+
+Never use `/api/health/ready` as a probe: it queries the database, and constant
+probes would keep Neon awake.
+
 ## Tests
 
 - `npx vitest run` runs all tests. It needs Docker, because the integration
