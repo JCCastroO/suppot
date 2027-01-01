@@ -18,7 +18,8 @@
     "hash-password": "tsx --conditions=react-server scripts/hash-password.ts",
     "fixtures:print": "tsx scripts/print-fixtures.ts",
     "manual:generate": "tsx scripts/generate-manual.ts",
-    "eval": "tsx --conditions=react-server scripts/eval.ts"
+    "eval": "tsx --conditions=react-server scripts/eval.ts",
+    "conversations:delete-old": "tsx --conditions=react-server scripts/delete-old-conversations.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

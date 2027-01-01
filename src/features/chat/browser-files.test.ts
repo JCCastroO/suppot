@@ -8,6 +8,7 @@ const allowed = [
   "@/shared/lib/result",
   "../chat-events",
   "../citation-marker",
+  "../conversation-retention",
   "../question-limits",
   "./announcement",
   "./announcer",
@@ -29,6 +30,7 @@ const allowed = [
 const browserFiles = [
   "./chat-events.ts",
   "./citation-marker.ts",
+  "./conversation-retention.ts",
   "./question-limits.ts",
   "./ui/announcement.ts",
   "./ui/announcer.tsx",

@@ -10,6 +10,7 @@ describe("the public API of chat", () => {
       "ConversationView",
       "UnansweredList",
       "answerPromptVersion",
+      "deleteOldConversations",
       "findConversation",
       "listConversations",
       "listUnansweredQuestions",

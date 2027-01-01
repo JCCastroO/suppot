@@ -254,6 +254,26 @@ database**, because vectors of the two providers are not comparable. For the loc
 database, `docker compose down -v` deletes all its data; then run
 `npm run db:up`, `npm run db:migrate` and the imports.
 
+## Old conversations
+
+A conversation is kept for 90 days from its first question, and the chat page
+says so ([ADR 0028](docs/adr/0028-deleting-old-conversations.md)).
+
+```bash
+npm run conversations:delete-old
+```
+
+**It deletes, for good, from the database that `DATABASE_URL` names**, that of
+`.env.local` unless the variable is already set. It removes every conversation
+older than 90 days, with its messages and source copies, and keeps the recorded
+usage, so the monthly cost cap does not change. It needs no other variable and
+takes no argument. It logs one line, `Old conversations deleted`, with the number
+deleted, also when it is 0. A failure prints the name and code of the error and
+exits with a non-zero code.
+
+Nothing runs it on its own yet. The daily job in production and its alert are
+work of specs 13 to 15, and must exist before real customers use the chat.
+
 ## Evaluation
 
 `npm run eval` asks the 20 questions of `scripts/evaluation/questions.json`

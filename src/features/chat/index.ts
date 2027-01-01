@@ -18,6 +18,7 @@ export {
   type SavedSource,
   type UnansweredQuestion,
 } from "./server/conversation-history";
+export { deleteOldConversations } from "./server/delete-old-conversations";
 export type { ChatEvent, ChatSource, StreamErrorCode } from "./chat-events";
 export { postMessage } from "./server/post-message";
 export { maxQuestionLength } from "./question-limits";
