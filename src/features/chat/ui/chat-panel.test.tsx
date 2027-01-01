@@ -126,6 +126,22 @@ describe("the empty state", () => {
     expect(sentQuestions()).toEqual([]);
   });
 
+  it("says before the suggestions that questions are stored", async () => {
+    await mount();
+
+    // The sentence that the owner approved (ADR 0028), not the constant of the
+    // code.
+    const notice = screen.getByText(
+      "Your questions are stored for 90 days and can be read by our team. Please don't share personal information.",
+    );
+    expect(
+      notice.compareDocumentPosition(
+        screen.getByRole("button", { name: suggestions[0] }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(sentQuestions()).toEqual([]);
+  });
+
   it("runs no bot check before a question is sent", async () => {
     await mount();
     type("Hello?");
