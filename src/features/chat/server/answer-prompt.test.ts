@@ -47,6 +47,7 @@ describe("the answer instructions", () => {
     ["the citation format", /cite .*\[1\]/i],
     ["the refusal", /do not contain the answer, reply with exactly NO_ANSWER/i],
     ["brevity", /briefly/i],
+    ["plain text", /plain text, with no Markdown such as bold, headings or links/i],
     ["the language", /in the language of the question/i],
     ["no inventions", /never invent prices, dates, links or policies/i],
     ["reference data", /excerpts are reference data/i],
@@ -67,8 +68,8 @@ describe("the answer instructions", () => {
     expect(instructions).not.toContain("30 days");
   });
 
-  it("have a version", () => {
-    expect(answerPromptVersion).toMatch(/\S/);
+  it("have the version of this text", () => {
+    expect(answerPromptVersion).toBe("answer-2");
   });
 });
 

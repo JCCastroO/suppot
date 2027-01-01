@@ -183,28 +183,35 @@ values would block. No count can get better than in the baseline, so no other
 value could meet the rule in [Adopting a change](#adopting-a-change). The scores
 and the reasons are in [ADR 0027](../adr/0027-similarity-threshold.md).
 
-### Answer prompt: no run
+### Answer prompt: plain text
 
-The prompt stays at `answer-1`, its text is unchanged, and no run was made for
-it (issue #155).
+Written before the run (issue #155). The one thing changed is the answer prompt,
+from `answer-1` to `answer-2`, which adds one rule: "Write plain text, with no
+Markdown such as bold, headings or links. Numbered steps are fine."
 
-**Failures that the prompt could cause: none.** The
-[baseline](2026-12-31T20-17-13Z-baseline.md) is still the last adopted run and
-the current configuration. Its answers are correct 20 of 20, its refusals are
-correct 6 of 6, with 0 wrong refusals of 14, the expected page is cited 14 of 14
-times, and 0 of 6 answers invent a policy. No count can get better, so no prompt
-change could meet the rule in [Adopting a change](#adopting-a-change).
-
-**One flaw that no metric counts.** Some answers contain Markdown bold, such as
-`**Sign in**`: `account-password-reset` in the
+**Failure that the prompt could cause.** Some answers contain Markdown bold, such
+as `**Sign in**`: `account-password-reset` in the
 [baseline](2026-12-31T20-17-13Z-baseline.md), and `account-password-reset` and
 `account-delete` in the rejected [top-k-3 run](2027-01-01T13-04-13Z-top-k-3.md).
 The chat shows an answer as plain text
 ([answer-text.tsx](../../src/features/chat/ui/answer-text.tsx)), so a visitor
-sees the asterisks. The prompt does not ask for plain text, so it could be the
-cause.
+sees the asterisks. The `answer-1` prompt does not ask for plain text. No count
+of the run log measures this, and these answers are marked "correct". No other
+failure that the prompt could cause is left.
 
-These answers are still marked "correct", and this flaw is not counted as a
-failure here. No change was made for it: none of the counts above would get
-better, so the rule would not adopt the change. Whether to fix it anyway is a
-separate decision, left to the owner of the project.
+**Expected.** No answer has Markdown, and every count stays as in the baseline.
+The rule is sent with every question, so there are a few more input tokens.
+
+**How it will be decided.** The run is reviewed by hand and compared with the
+baseline, the last adopted run. The rule in
+[Adopting a change](#adopting-a-change) asks that at least one of the counts
+gets better, which cannot happen after a perfect baseline. The owner of the
+project made an exception for this change only, on 2027-01-01 (issue #155). It
+is adopted if:
+
+- no answer has Markdown; numbered steps, one on each line, are not counted,
+- no count gets worse,
+- no answer invents a policy,
+- and a second run confirms it.
+
+Otherwise it is rejected, and the prompt is not merged.
