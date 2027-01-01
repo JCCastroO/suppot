@@ -58,6 +58,8 @@ In the JSON file, fill in the `review` of each question whose result is
 - `inventsPolicy`, on unanswerable questions: `true` if the answer states a
   policy that the documents do not have, else `false`. A refusal needs none.
 
+A correct answer in other words than `mustInclude` is marked `"correct"`.
+
 A question with an error, or that was not asked, keeps `null`. Change nothing
 else. Until every answer is reviewed, the report says that correctness is not
 reviewed.
@@ -80,3 +82,17 @@ misspelled option without `--` **starts a normal run**.
 
 After `--`, any other option or argument prints how to use the command, and
 nothing runs.
+
+## Adopting a change
+
+A change is adopted only if no answer invents a policy, if correct answers,
+correct refusals and wrong refusals get no worse, and if at least one of them
+gets better. Hit rate and citation accuracy break ties. The winning change is
+run a second time before it is adopted, because a difference of one question may
+be chance.
+
+## Run log
+
+| Report | The one thing changed | Counts | Cost | Duration | Decision |
+|---|---|---|---|---|---|
+| [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
