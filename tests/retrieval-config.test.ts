@@ -123,8 +123,43 @@ describe("the documentation", () => {
 
   it("shows the default similarity in the variable table", () => {
     expect(read("docs/specs/00-overview.md")).toContain(
-      "| `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Default 0.3 (placeholder until spec 11) |",
+      "| `RETRIEVAL_MIN_SIMILARITY` | no | 08 | Default 0.3 ([ADR 0027](../adr/0027-similarity-threshold.md)) |",
     );
+  });
+
+  it("has the scores of the baseline report in ADR 0027", () => {
+    const report: {
+      questions: {
+        id: string;
+        answerable: boolean;
+        result: { chunks: { similarity: number }[] };
+      }[];
+    } = JSON.parse(read("docs/eval/2026-12-31T20-17-13Z-baseline.json"));
+    const scores = report.questions.map(({ id, answerable, result }) => ({
+      id,
+      answerable,
+      best: result.chunks[0].similarity,
+    }));
+    const adr = read("docs/adr/0027-similarity-threshold.md");
+
+    expect(scores).toHaveLength(20);
+    for (const { id, answerable, best } of scores) {
+      expect(adr).toContain(
+        `| ${id} | ${answerable ? "yes" : "no"} | ${best.toFixed(4)} |`,
+      );
+    }
+    for (const threshold of [0.2, 0.25, 0.3, 0.35, 0.4, 0.45]) {
+      const blocked = scores.filter(
+        (score) => score.answerable && score.best < threshold,
+      );
+      const reaching = scores.filter(
+        (score) => !score.answerable && score.best >= threshold,
+      );
+
+      expect(adr).toContain(
+        `| ${threshold.toFixed(2)} | ${blocked.length} | ${reaching.length} |`,
+      );
+    }
   });
 
   it("says stage 05 in the variable table", () => {
