@@ -96,3 +96,24 @@ be chance.
 | Report | The one thing changed | Counts | Cost | Duration | Decision |
 |---|---|---|---|---|---|
 | [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
+
+### Extraction and chunking after the baseline
+
+The baseline has no failures, so steps 1 and 2 of the tuning order in spec 11
+changed no code, and no new run was made (issue #152).
+
+- The [report](2026-12-31T20-17-13Z-baseline.json) saves the stored text of the
+  retrieved chunks: 100 of them, covering all 8 pages.
+- Extraction and chunking of the four PDFs, run again without a database, give
+  the same text. The code and the PDFs had not changed since the commit of the
+  run.
+- Each page is one chunk, of 180 to 419 tokens, and no footer is left in it.
+- The table of `shipping-policy.pdf` keeps its header and its rows, one on each
+  line, in the same chunk.
+- The sentence that continues on page 2 of `warranty-policy.pdf` is cut at the
+  page break, because a chunk never spans two pages. Both pages were retrieved.
+
+`refund-fee-abroad` and `refund-damaged-item` have the expected page at rank 2.
+That is not a failure: the page was retrieved and cited. The page at rank 1 also
+speaks of returns or faulty products, and scores 0.0014 and 0.0118 higher.
+Whether other chunks would change the order was not tested.
