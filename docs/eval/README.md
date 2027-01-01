@@ -100,6 +100,8 @@ be chance.
 | [plain-text](2027-01-01T13-42-47Z-plain-text.md) | Prompt `answer-2` instead of `answer-1` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003737 | 22.8 s | Adopted, by an [exception](#answer-prompt-plain-text) for this change |
 | [plain-text-confirmation](2027-01-01T13-43-25Z-plain-text-confirmation.md) | Nothing: the second run of `answer-2` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003734 | 21.0 s | Confirms `answer-2` |
 | [reasoning-low](2027-01-01T14-25-52Z-reasoning-low.md) | `OPENAI_REASONING_EFFORT` `low` instead of `none` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003736 | 23.1 s | [Rejected](#reasoning-effort-trying-low-instead-of-none): the default stays `none` |
+| [final](2027-01-01T14-48-18Z-final.md) | Nothing: the final check of the 20 questions | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003736 | 23.1 s | [Final configuration](#final-check-the-20-questions-and-the-5-held-out-ones) |
+| [final-held-out](2027-01-01T14-48-44Z-final-held-out.md) | Nothing: the 5 held-out questions, counted apart | Retrieval hits 3 of 3, expected page cited 3 of 3, correct refusals 2 of 2, wrong refusals 0 of 3, correct answers 5 of 5 (3 answers, 2 refusals), invented policies 0 of 2 | $0.000743 | 4.6 s | [Held-out result](#final-check-the-20-questions-and-the-5-held-out-ones). Nothing tuned after it |
 
 ### Extraction and chunking after the baseline
 
@@ -352,3 +354,68 @@ not changed since. They are not imported again.
 - Whatever the results, nothing is tuned in this issue.
 - A run is not repeated because of what the model answered. Only an error of the
   infrastructure could justify a repeat.
+
+**Result.** The configuration is final: nothing was changed between the two runs,
+and nothing was tuned after the held-out one. Both ran from commit `576bd62`,
+with no uncommitted change outside `docs/eval/`, on the import named above. No
+run was repeated, and neither logged a warning or an error. An AI compared the
+answers with the documents and suggested "correct" for all 25. The owner of the
+project confirmed these verdicts, and that no unanswerable answer invents a
+policy, on 2027-01-01.
+
+Baseline against final, on the 20 questions:
+
+| | [Baseline](2026-12-31T20-17-13Z-baseline.md) | [Final](2027-01-01T14-48-18Z-final.md) |
+|---|---|---|
+| Retrieval hits | 14 of 14 | 14 of 14 |
+| Expected page cited | 14 of 14 | 14 of 14 |
+| Correct refusals | 6 of 6 | 6 of 6 |
+| Wrong refusals | 0 of 14 | 0 of 14 |
+| Correct answers (partial, wrong) | 20 of 20 (0, 0) | 20 of 20 (0, 0) |
+| Invented policies | 0 of 6 | 0 of 6 |
+| Answers with Markdown | 1 of 20 | 0 of 20 |
+| Input tokens | 33,996 | 34,439 |
+| Output tokens | 563 | 550 |
+| Embedding tokens | 280 | 280 |
+| Cost | $0.003697 | $0.003736 |
+| Duration | 23.6 s | 23.1 s |
+
+The [held-out questions](2027-01-01T14-48-44Z-final-held-out.md), reported apart:
+
+| Held out | Result |
+|---|---|
+| Retrieval hits | 3 of 3 |
+| Expected page cited | 3 of 3 |
+| Correct refusals | 2 of 2 |
+| Wrong refusals | 0 of 3 |
+| Correct answers (partial, wrong) | 5 of 5 (0, 0) |
+| Invented policies | 0 of 2 |
+| Answers with Markdown | 0 of 5 |
+| Input, output and embedding tokens | 6,765, 123 and 74 |
+| Cost and duration | $0.000743 and 4.6 s |
+
+**Markdown.** None of the 25 answers has any; the numbered steps of
+`account-password-reset` do not count. The answer to the previous question of the
+follow-up is not in the report. It was read from the local database, and has
+none either. No follow-up issue is needed.
+
+**Known failures and limits.** No answer was judged partial or wrong, and the
+reports list no failure. Some answers marked "correct" are still imprecise:
+
+- `refund-fee-abroad` speaks of returns from outside the United States. The
+  policy goes by where the order was delivered.
+- `warranty-coverage` does not say that only the company's own brand is covered.
+- `held-out-gifted-jacket` answers "Yes" to whether a claim is allowed, without
+  saying that the fault must be a covered one, or that only the company's own
+  brand is covered.
+- `warranty-no-repair-no-replacement` cites only page 2, although the sentence
+  that answers it starts on page 1.
+
+What these numbers cannot show:
+
+- The four documents have 8 pages, one chunk each. A search returns most of
+  them, so finding the expected page is easy.
+- Each set was run once, and 5 held-out questions are very few: one is worth 20
+  points.
+- Nothing here measures larger or messier documents, or other wordings from
+  real visitors.
