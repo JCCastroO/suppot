@@ -22,3 +22,5 @@ export type { ChatEvent, ChatSource, StreamErrorCode } from "./chat-events";
 export { postMessage } from "./server/post-message";
 export { maxQuestionLength } from "./question-limits";
 export { ChatPanel } from "./ui/chat-panel";
+export { ConversationList } from "./ui/conversation-list";
+export { ConversationView } from "./ui/conversation-view";
