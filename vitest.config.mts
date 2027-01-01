@@ -16,6 +16,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // A fixed zone that is not UTC, whatever the machine has, so that a date shown
+    // in local time fails a test also on a CI runner in UTC.
+    env: { TZ: "Asia/Kathmandu" },
     projects: [
       {
         extends: true,
