@@ -154,3 +154,23 @@ describe(".dockerignore", () => {
     expect(isExcluded(path)).toBe(false);
   });
 });
+
+describe("the README", () => {
+  const readme = read("README.md").replace(/\s+/g, " ");
+
+  it.each(["docker build -t suppot .", "docker run --rm -p 3000:3000"])(
+    "says how to use the image: %s",
+    (command) => {
+      expect(readme).toContain(command);
+    },
+  );
+
+  it.each([
+    "| Startup | `/api/health` |",
+    "| Liveness | `/api/health` |",
+    "| Readiness | `/api/health` |",
+    "| Manual and post-deploy check only | `/api/health/ready` |",
+  ])("lists the probe: %s", (row) => {
+    expect(readme).toContain(row);
+  });
+});
