@@ -239,3 +239,33 @@ Otherwise it is rejected, and the prompt is not merged.
   company's own brand is covered.
 - The four PDFs were imported once, into an empty database, for both runs.
 - Two runs of 20 questions do not prove that the model never writes Markdown.
+
+### Reasoning effort: trying `low` instead of `none`
+
+Written before the run (issue #156). The one thing changed is
+`OPENAI_REASONING_EFFORT`, from `none` to `low`, set in the environment of the
+run only. This is step 5 of the tuning order in spec 11.
+
+**Reason.** Step 5 compares the two values. The
+[plain-text run](2027-01-01T13-42-47Z-plain-text.md) is the `none` side: it is
+the last adopted run, and the baseline of this comparison. Its
+[confirmation run](2027-01-01T13-43-25Z-plain-text-confirmation.md), with the
+same settings, shows how much two equal runs differ.
+
+**Expected.** More output tokens, because reasoning tokens are counted as output,
+and so a higher cost and probably a longer run. The `none` run used 552 output
+tokens, cost $0.003737 and took 22.8 s. Reasoning tokens also count inside the
+400-token output limit ([ADR 0023](../adr/0023-estimating-the-worst-case-cost.md)),
+so an answer can be cut, or have no text at all.
+
+**How it will be decided.** One run, reviewed by hand. The rule in
+[Adopting a change](#adopting-a-change) applies as it is. No count can get better
+than in the `none` run, so at best the quality is equal, and then `none` stays.
+Counts, output tokens, cost, duration, errors and answers that used all 400
+output tokens, which were probably cut off, are compared.
+
+**Errors.** An answer with no text before the output limit ends in
+`INVALID_REQUEST` ([ADR 0013](../adr/0013-openai-adapter.md)). If the log of the
+run shows that the limit was reached, that error is a result of `low`, and `low`
+is rejected. The run is not repeated for it. Any other error means that the run
+is repeated.
