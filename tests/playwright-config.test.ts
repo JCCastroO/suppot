@@ -41,15 +41,17 @@ describe("the end-to-end harness", () => {
     }
   });
 
-  it("builds the app and starts it on localhost and its own port", () => {
+  it("builds and assembles the app and starts server.js on localhost and its own port", () => {
     expect(packageJson.scripts).toMatchObject({
       build: "next build",
-      start: "next start",
+      "standalone:assemble": "node scripts/assemble-standalone.mts",
       "test:e2e": "playwright test",
     });
     expect(server.command).toBe(
-      "npm run build && npm run start -- --hostname localhost --port 3100",
+      "npm run build && npm run standalone:assemble && node .next/standalone/server.js",
     );
+    // server.js takes no command-line flags.
+    expect(server.env).toMatchObject({ HOSTNAME: "localhost", PORT: "3100" });
     expect(server.port).toBe(3100);
     expect(config.use?.baseURL).toBe("http://localhost:3100");
     expect(server.reuseExistingServer).toBe(false);
@@ -93,6 +95,8 @@ describe("the end-to-end harness", () => {
       AI_PROVIDER: "fake",
       ...signInAdminEnv,
       ...testTurnstileEnv,
+      HOSTNAME: "localhost",
+      PORT: "3100",
       __NEXT_PROCESSED_ENV: "true",
     });
     // Also not empty: it would replace the value of the global setup.
