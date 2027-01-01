@@ -32,7 +32,7 @@ It is a union on `outcome`, so an error has no `usage` that could be read as zer
 - **Pass the chunks through a new event.** Production would then have an event that must never reach a visitor.
 - **The evaluation searches again to see the scores.** A second paid call, and a second code path that can differ from production.
 - **Return the cost from `writeAnswer`.** The chat feature has no use for it.
-- **A second public entry of the chat feature for client components.** It removes the cause, but changes ADR 0006, the lint rules, their tests and the page, for one script. Do this if a second script needs the chat feature.
+- **A second public entry of the chat feature for client components.** It removes the cause, but changes ADR 0006, the lint rules, their tests and the page, for one script. Do this if a second script needs the chat feature. Replaced by [ADR 0028](0028-deleting-old-conversations.md): the second script shares the empty class instead.
 - **Rewrite `FollowNewText` as a function component.** Only a class can read the page just before new text is added.
 - **Run without the `react-server` condition.** `server-only` then throws.
 

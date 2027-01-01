@@ -228,6 +228,27 @@ for (const viewport of viewports) {
   test.describe(`at ${viewport.width} px`, () => {
     test.use({ viewport });
 
+    test("the storage notice comes first, with no violation", async ({
+      page,
+    }) => {
+      await holdScreen(page, "empty");
+      const notice = page.getByText(
+        "Your questions are stored for 90 days and can be read by our team. Please don't share personal information.",
+      );
+
+      await expect(notice).toBeVisible();
+      const suggestion = await button(page, heldQuestion).elementHandle();
+      // 4 is Node.DOCUMENT_POSITION_FOLLOWING.
+      expect(
+        await notice.evaluate(
+          (element, other) => element.compareDocumentPosition(other!),
+          suggestion,
+        ),
+      ).toBe(4);
+      const { violations } = await expectNoSeriousViolations(page);
+      expect(violations).toEqual([]);
+    });
+
     for (const screen of screens) {
       test(`"${screen}" passes axe, with its contrast rules`, async ({
         page,

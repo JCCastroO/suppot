@@ -2,7 +2,7 @@
 // database failure is thrown, and it holds the query's parameters: only the
 // logger may print it.
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -57,6 +57,17 @@ export async function startConversation(
 
     return { conversationId, questionId };
   });
+}
+
+/**
+ * Deletes the conversations created before the cutoff, and returns how many.
+ * Their messages and sources go with them, by the foreign keys.
+ */
+export async function deleteConversationsBefore(cutoff: Date): Promise<number> {
+  const { rowCount } = await getDb()
+    .delete(conversations)
+    .where(lt(conversations.createdAt, cutoff));
+  return rowCount ?? 0;
 }
 
 /**

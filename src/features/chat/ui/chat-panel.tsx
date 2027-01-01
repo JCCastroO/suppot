@@ -139,6 +139,12 @@ export function ChatPanel({ siteKey }: { siteKey: string }) {
       <div
         className={`flex flex-1 flex-col gap-5 px-4 lg:gap-9 lg:px-18 ${empty ? "pt-4 lg:pt-10" : "py-5 lg:pt-14 lg:pb-8"}`}
       >
+        {/* Before the suggestions: one of them also sends a question. */}
+        {empty && (
+          <p className="max-w-[760px] text-sm leading-normal lg:text-base lg:leading-normal">
+            {chatTexts.storageNotice}
+          </p>
+        )}
         {!empty && (
           <ul className="flex max-w-[760px] flex-col gap-10">
             {state.exchanges.map((exchange, index) => (
