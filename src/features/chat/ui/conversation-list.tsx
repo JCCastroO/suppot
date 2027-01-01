@@ -3,10 +3,10 @@ import type {
   ConversationSummary,
   Page,
 } from "../server/conversation-history";
+import { PageLinks } from "./page-links";
 import { UtcTime } from "./utc-time";
 
-// Plain links, as on all admin pages. `next/link` would also stop the scripts,
-// which load this feature with React's server build (ADR 0026).
+// A plain link: see page-links.tsx.
 const listPath = "/admin/conversations";
 
 function Row({ conversation }: { conversation: ConversationSummary }) {
@@ -55,24 +55,11 @@ export function ConversationList({ page, hasCursor }: Props) {
             : "No conversations yet. They appear here after customers ask questions."}
         </p>
       )}
-      {(hasCursor || nextCursor !== null) && (
-        <nav aria-label="Pages" className="flex gap-4">
-          {hasCursor && (
-            // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a href={listPath} className="underline">
-              Newest
-            </a>
-          )}
-          {nextCursor !== null && (
-            <a
-              href={`${listPath}?cursor=${encodeURIComponent(nextCursor)}`}
-              className="underline"
-            >
-              Next
-            </a>
-          )}
-        </nav>
-      )}
+      <PageLinks
+        listPath={listPath}
+        nextCursor={nextCursor}
+        hasCursor={hasCursor}
+      />
     </div>
   );
 }

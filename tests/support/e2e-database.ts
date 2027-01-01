@@ -168,6 +168,20 @@ export async function insertConversation({
   });
 }
 
+/** The ids of the visitors and the hashes of their addresses, unprefixed. */
+export async function visitorIdentifiers(): Promise<string[]> {
+  const { rows } = await withClient((client) =>
+    client.query<{ value: string }>(
+      `SELECT visitor_id::text AS value FROM conversations
+       UNION
+       SELECT regexp_replace(subject, '^(ip|visitor):', '')
+       FROM usage_daily WHERE subject <> 'global'`,
+    ),
+  );
+
+  return rows.map(({ value }) => value);
+}
+
 async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
   // Never DATABASE_URL, which may be the database of a developer.
   const connectionString = process.env.E2E_DATABASE_URL;
