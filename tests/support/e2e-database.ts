@@ -168,6 +168,19 @@ export async function insertConversation({
   });
 }
 
+/** What identifies the visitors: their ids and what their limits count. */
+export async function visitorIdentifiers(): Promise<string[]> {
+  const { rows } = await withClient((client) =>
+    client.query<{ value: string }>(
+      `SELECT visitor_id::text AS value FROM conversations
+       UNION
+       SELECT subject FROM usage_daily WHERE subject <> 'global'`,
+    ),
+  );
+
+  return rows.map(({ value }) => value);
+}
+
 async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
   // Never DATABASE_URL, which may be the database of a developer.
   const connectionString = process.env.E2E_DATABASE_URL;

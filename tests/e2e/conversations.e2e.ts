@@ -1,7 +1,13 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { expectNoSeriousViolations } from "../support/accessibility";
-import { fakeAdminPassword } from "../support/admin-env";
+import {
+  expectNoViolations,
+  follow,
+  link,
+  main,
+  signIn,
+} from "../support/admin-page";
+import { askWithoutDocuments } from "../support/ask-in-chat";
 import {
   insertConversation,
   type NewExchange,
@@ -20,25 +26,12 @@ const unknownId = "00000000-0000-4000-8000-000000000000";
 const emptyText =
   "No conversations yet. They appear here after customers ask questions.";
 
-const main = (page: Page) => page.getByRole("main");
 const heading = (page: Page, name: string) =>
   main(page).getByRole("heading", { level: 1, name });
 const rows = (page: Page) =>
   main(page)
     .getByRole("list", { name: "Conversations" })
     .getByRole("listitem");
-const link = (page: Page, name: string) =>
-  page.getByRole("link", { name, exact: true });
-
-async function signIn(page: Page) {
-  await page.goto("/admin/login");
-  await page
-    .getByLabel("Password")
-    .filter({ visible: true })
-    .fill(fakeAdminPassword);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("/admin/documents");
-}
 
 const seed = (createdAt: string, ...exchanges: NewExchange[]) =>
   insertConversation({
@@ -46,23 +39,6 @@ const seed = (createdAt: string, ...exchanges: NewExchange[]) =>
     createdAt: new Date(createdAt),
     exchanges,
   });
-
-/** Tabs until the link has the focus, and follows it. */
-async function follow(page: Page, target: Locator) {
-  await expect(target).toBeVisible();
-  for (let presses = 0; presses < 60; presses++) {
-    await page.keyboard.press("Tab");
-    if (await target.evaluate((node) => node === document.activeElement)) {
-      return page.keyboard.press("Enter");
-    }
-  }
-  throw new Error("The keyboard did not reach the link");
-}
-
-async function expectNoViolations(page: Page) {
-  const { violations } = await expectNoSeriousViolations(page);
-  expect(violations).toEqual([]);
-}
 
 test.beforeEach(async () => {
   await resetDatabase();
@@ -238,17 +214,7 @@ test("a question sent through the chat appears after a reload", async ({
   await page.goto(listPath);
   await expect(main(page).getByText(emptyText)).toBeVisible();
 
-  const chat = await context.newPage();
-  await chat.goto("/");
-  await expect(
-    chat.locator('script[src^="https://challenges.cloudflare.com/"]'),
-  ).toBeAttached();
-  await chat.getByRole("textbox", { name: "Your question" }).fill(question);
-  await chat.keyboard.press("Enter");
-  // There are no documents, so this is the reply. It is shown once saved.
-  await expect(
-    chat.getByRole("listitem").getByText("I couldn't find this"),
-  ).toBeVisible();
+  await askWithoutDocuments(await context.newPage(), question);
 
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
