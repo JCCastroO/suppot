@@ -9,6 +9,7 @@ import {
   openChat,
   partialText,
   sentMessages,
+  slowStartTimeout,
   startEvent,
 } from "../support/chat-states";
 
@@ -270,7 +271,9 @@ for (const [name, answer, texts] of [
 
     await button(page, heldQuestion).click();
 
-    await expect.poll(announced).toEqual(texts);
+    await expect
+      .poll(announced, { timeout: slowStartTimeout })
+      .toEqual(texts);
     // Nothing else on the page is live, so nothing is told a second time.
     await expect(
       page.getByRole("main").locator("[role=alert], [aria-live]"),

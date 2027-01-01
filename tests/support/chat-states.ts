@@ -174,6 +174,12 @@ const answers: Record<Exclude<ChatState, "empty">, ControlledAnswer> = {
   "connection lost": { kind: "stream", events: [startEvent, deltaEvent] },
 };
 
+/**
+ * For a wait that includes a slow start. Its 3 seconds begin only when the real
+ * bot check has given a token, which the app allows 10 seconds.
+ */
+export const slowStartTimeout = 15_000;
+
 /** A paragraph on the screen, not the same text in the live region. */
 export const onScreen = (page: Page, text: string) =>
   page.locator("main p:not([role=status] *)").filter({ hasText: text });
@@ -187,7 +193,7 @@ const signOf: Record<ChatState, (page: Page) => Promise<void>> = {
   "slow start": (page) =>
     expect(
       onScreen(page, "Waking up the demo. This can take a few seconds."),
-    ).toBeVisible(),
+    ).toBeVisible({ timeout: slowStartTimeout }),
   streaming: async (page) => {
     await expect(page.getByRole("listitem")).toContainText(partialText);
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();

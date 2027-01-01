@@ -97,6 +97,8 @@ be chance.
 |---|---|---|---|---|---|
 | [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
 | [top-k-3](2027-01-01T13-04-13Z-top-k-3.md) | `RETRIEVAL_TOP_K` 3 instead of 5 | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.002454 | 20.6 s | Rejected: the default stays 5 |
+| [plain-text](2027-01-01T13-42-47Z-plain-text.md) | Prompt `answer-2` instead of `answer-1` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003737 | 22.8 s | Adopted, by an [exception](#answer-prompt-plain-text) for this change |
+| [plain-text-confirmation](2027-01-01T13-43-25Z-plain-text-confirmation.md) | Nothing: the second run of `answer-2` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003734 | 21.0 s | Confirms `answer-2` |
 
 ### Extraction and chunking after the baseline
 
@@ -182,3 +184,58 @@ so the [baseline](2026-12-31T20-17-13Z-baseline.md) is enough to count what othe
 values would block. No count can get better than in the baseline, so no other
 value could meet the rule in [Adopting a change](#adopting-a-change). The scores
 and the reasons are in [ADR 0027](../adr/0027-similarity-threshold.md).
+
+### Answer prompt: plain text
+
+Written before the run (issue #155). The one thing changed is the answer prompt,
+from `answer-1` to `answer-2`, which adds one rule: "Write plain text, with no
+Markdown such as bold, headings or links. Numbered steps are fine."
+
+**Failure that the prompt could cause.** Some answers contain Markdown bold, such
+as `**Sign in**`: `account-password-reset` in the
+[baseline](2026-12-31T20-17-13Z-baseline.md), and `account-password-reset` and
+`account-delete` in the rejected [top-k-3 run](2027-01-01T13-04-13Z-top-k-3.md).
+The chat shows an answer as plain text
+([answer-text.tsx](../../src/features/chat/ui/answer-text.tsx)), so a visitor
+sees the asterisks. The `answer-1` prompt does not ask for plain text. No count
+of the run log measures this, and these answers are marked "correct". No other
+failure that the prompt could cause is left.
+
+**Expected.** No answer has Markdown, and every count stays as in the baseline.
+The rule is sent with every question, so there are a few more input tokens.
+
+**How it will be decided.** The run is reviewed by hand and compared with the
+baseline, the last adopted run. The rule in
+[Adopting a change](#adopting-a-change) asks that at least one of the counts
+gets better, which cannot happen after a perfect baseline. The owner of the
+project made an exception for this change only, on 2027-01-01 (issue #155). It
+is adopted if:
+
+- no answer has Markdown; numbered steps, one on each line, are not counted,
+- no count gets worse,
+- no answer invents a policy,
+- and a second run confirms it.
+
+Otherwise it is rejected, and the prompt is not merged.
+
+**Result: adopted.** The prompt is now `answer-2`. Compared with the baseline:
+
+| | Baseline, `answer-1` | `answer-2` | `answer-2`, second run |
+|---|---|---|---|
+| Answers with Markdown | 1 of 20 | 0 of 20 | 0 of 20 |
+| Counts | See the run log | The same | The same |
+| Input tokens | 33,996 | 34,439 | 34,433 |
+| Output tokens | 563 | 552 | 548 |
+| Cost | $0.003697 | $0.003737 | $0.003734 |
+| Duration | 23.6 s | 22.8 s | 21.0 s |
+
+- All four conditions of the exception were met.
+- An AI compared the answers with the documents and recommended "correct" for all
+  20 in both runs. The owner of the project confirmed the verdicts, and that
+  numbered steps do not count as Markdown.
+- `refund-fee-abroad` and `warranty-coverage` were judged as in the baseline. The
+  first speaks of returns from outside the United States, and the policy of
+  orders delivered to other countries. The second does not say that only the
+  company's own brand is covered.
+- The four PDFs were imported once, into an empty database, for both runs.
+- Two runs of 20 questions do not prove that the model never writes Markdown.
