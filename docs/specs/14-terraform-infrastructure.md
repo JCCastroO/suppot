@@ -74,7 +74,7 @@ Free plan limits to respect: 1 GB of storage and 100 compute hours per project e
 - `azurerm_user_assigned_identity` for the app, with the role Key Vault Secrets User.
 - `azurerm_log_analytics_workspace` with 30 days of retention and a small daily quota.
 - `azurerm_container_app_environment`.
-- `azurerm_container_app`: external ingress on port 3000, `allow_insecure_connections = false`, secrets by `key_vault_secret_id`, probes from stage 13.
+- `azurerm_container_app`: external ingress on port 3000, `allow_insecure_connections = false`, secrets by `key_vault_secret_id`, probes from stage 13, and `termination_grace_period_seconds = 300` in the `template` block ([ADR 0029](../adr/0029-shutting-down.md)). Confirm that Azure accepts 300: its reference states no maximum.
 - `azurerm_consumption_budget_resource_group`.
 
 The deploy workflow changes the image, so the app must ignore changes to `template[0].container[0].image`.

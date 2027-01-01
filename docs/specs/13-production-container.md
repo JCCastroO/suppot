@@ -20,7 +20,7 @@ One small image that runs the same way locally and on Azure.
 4. The container must run as a non-root user and listen on `0.0.0.0:3000`.
 5. No secret may be in the image, its layers or its build arguments.
 6. Migrations must not run when the container starts.
-7. On `SIGTERM`, the app must stop accepting requests and close the database pool.
+7. On `SIGTERM`, the app must stop accepting connections, finish running requests and `after()` tasks, and then exit, which closes its database connections ([ADR 0029](../adr/0029-shutting-down.md)).
 8. The app must send a Content Security Policy that allows Turnstile, plus `X-Content-Type-Options`, `Referrer-Policy` and protection against framing.
 
 ## Runtime files
@@ -59,7 +59,7 @@ Add the `docker` job from stage 03: build for `linux/amd64` without pushing, sta
 - [ ] Login works in the container, which proves that the native Argon2 module was included.
 - [ ] A PDF can be processed inside the container with 1 GB of memory.
 - [ ] `docker history` shows no secret.
-- [ ] `docker stop` finishes in under 10 seconds.
+- [ ] With no open request, `docker stop` finishes in under 10 seconds.
 
 ## Suggested PRs
 
