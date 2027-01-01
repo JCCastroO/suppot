@@ -32,9 +32,19 @@ const jobNames = Object.keys(jobs);
 const commands = (job: string) =>
   [...jobs[job].matchAll(/^ +(?:- )?run: (.+)$/gm)].map((match) => match[1]);
 
+// The docker job installs its packages inside the image, not on the runner.
+const npmJobNames = jobNames.filter((job) => job !== "docker");
+
 describe("the CI workflow", () => {
-  it("has the jobs quality, test, migrations, build and e2e", () => {
-    expect(jobNames).toEqual(["quality", "test", "migrations", "build", "e2e"]);
+  it("has the jobs quality, test, migrations, build, e2e and docker", () => {
+    expect(jobNames).toEqual([
+      "quality",
+      "test",
+      "migrations",
+      "build",
+      "e2e",
+      "docker",
+    ]);
   });
 
   it("runs on pull requests and on pushes to main only", () => {
@@ -59,8 +69,11 @@ describe("the CI workflow", () => {
     expect(code.match(/concurrency/g)).toHaveLength(1);
   });
 
-  it.each(jobNames)("installs with npm ci and .nvmrc in %s", (job) => {
+  it.each(npmJobNames)("installs with npm ci first in %s", (job) => {
     expect(commands(job)[0]).toBe("npm ci");
+  });
+
+  it.each(jobNames)("takes the Node version from .nvmrc in %s", (job) => {
     expect(jobs[job]).toMatch(
       /uses: actions\/setup-node@.*\n +with:\n +node-version-file: \.nvmrc\n/,
     );
@@ -82,6 +95,33 @@ describe("the CI workflow", () => {
     ["e2e", ["npx playwright install --with-deps chromium", "npm run test:e2e"]],
   ])("runs the checks of %s", (job, checks) => {
     expect(commands(job)).toEqual(["npm ci", ...checks]);
+  });
+
+  it("builds the image for linux/amd64 without pushing, then checks it", () => {
+    // These two commands only: no build argument and no push.
+    expect(commands("docker")).toEqual([
+      "docker build --platform linux/amd64 --tag suppot:ci .",
+      "node tests/image/check-image.mts suppot:ci",
+    ]);
+    expect(jobs.docker).not.toMatch(/^ *env:|push|login/m);
+  });
+
+  // The job runs a script, so the rules about OpenAI and about values of the
+  // runner are checked there.
+  it("checks the image with the fake AI provider and no value of the runner", () => {
+    const script = readFileSync(
+      new URL("image/check-image.mts", import.meta.url),
+      "utf8",
+    );
+
+    expect(script).toContain('AI_PROVIDER: "fake"');
+    expect(script).not.toContain("OPENAI");
+    // It reads no variable of the environment, but for the code it runs in the
+    // image.
+    expect(script.match(/process\.env\.\w+/g)).toEqual([
+      "process.env.ADMIN_PASSWORD_HASH",
+      "process.env.PASSWORD",
+    ]);
   });
 
   it("pins every action to a commit SHA, with its version in a comment", () => {

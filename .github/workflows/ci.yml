@@ -86,3 +86,18 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  docker:
+    # Builds the production image without pushing it, and checks it (spec 13):
+    # its user, its history, Argon2, the health check without a database and that
+    # a start creates no table.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The check is a TypeScript file that Node.js runs as it is.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: docker build --platform linux/amd64 --tag suppot:ci .
+      - run: node tests/image/check-image.mts suppot:ci
