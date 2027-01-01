@@ -1,0 +1,370 @@
+{
+  "startedAt": "2027-01-01T14:48:44.825Z",
+  "durationMs": 4557,
+  "configuration": {
+    "questionSet": "held-out-questions.json",
+    "questionSetHash": "ebde16a1775e6db59f19d9504aed87798342e8a84df3d473af3bc175e1ba8d80",
+    "gitCommit": "576bd624173efd8179a3145be8ee5b0715521783",
+    "uncommittedChanges": false,
+    "aiProvider": "openai",
+    "answerModel": "gpt-6-luna",
+    "reasoningEffort": "none",
+    "embeddingModel": "text-embedding-3-small",
+    "promptVersion": "answer-2",
+    "topK": 5,
+    "minSimilarity": 0.3,
+    "maxChunkTokens": 500,
+    "documents": [
+      {
+        "name": "account-help.pdf",
+        "pageCount": 2,
+        "importedAt": "2027-01-01T13:03:33.937Z"
+      },
+      {
+        "name": "refund-policy.pdf",
+        "pageCount": 2,
+        "importedAt": "2027-01-01T13:03:37.662Z"
+      },
+      {
+        "name": "shipping-policy.pdf",
+        "pageCount": 2,
+        "importedAt": "2027-01-01T13:03:40.539Z"
+      },
+      {
+        "name": "warranty-policy.pdf",
+        "pageCount": 2,
+        "importedAt": "2027-01-01T13:03:43.420Z"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "held-out-refund-arrival",
+      "question": "The parcel I sent back has reached you. How soon should the money show up at my bank?",
+      "mustInclude": [
+        "3 business days",
+        "5 to 10 business days"
+      ],
+      "result": {
+        "outcome": "answered",
+        "content": "After the warehouse checks your return, which takes up to 3 business days from arrival, it issues the refund. Your bank may take another 5 to 10 business days to show it. [2]",
+        "sources": [
+          {
+            "citationNumber": 2,
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "excerpt": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          }
+        ],
+        "chunks": [
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "similarity": 0.3907532696466507,
+            "content": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "similarity": 0.3549209866663936,
+            "content": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 2,
+            "similarity": 0.31979317071545,
+            "content": "Condition of returned items\n\nReturned items must be unused, with all tags attached and in their original packaging.\n\nShoes and boots\n\nWe cannot accept shoes that have been worn outside. Shoes and boots must be unworn:\nthe soles must be clean, with no creases, scuffs or dirt. Trying them on indoors, on a clean\nfloor or carpet, is fine. Send them back inside the original shoe box, and put that box inside\nanother box or bag for shipping.\n\nItems that cannot be returned\n\nUnderwear, swimwear and socks, once the package has been opened.\nWater bottles and food containers that have been used.\nItems marked Final sale on the product page.\nProducts personalised with your name or a logo.\n\nDamaged or wrong items\n\nIf an item arrives damaged, or is not what you ordered, write to\nsupport@northwind-outfitters.example within 7 days of delivery. Include your order number\nand a photo. We send a replacement or issue a full refund, including the original shipping\ncost, and you pay nothing to send the item back.\n\nRejected returns\n\nWhen a return does not meet these conditions, we tell you by email and send the item back\nto you. You pay USD 8 for that parcel."
+          },
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 1,
+            "similarity": 0.24358145158870625,
+            "content": "Shipping policy\n\nThis page explains where Northwind Outfitters delivers, how long delivery takes and what it\ncosts.\n\nOrder processing\n\nOrders placed before 1:00 p.m. Eastern Time on a business day leave our warehouse the\nsame day. Later orders, and orders placed on weekends or public holidays, leave on the\nnext business day. You receive an email with a tracking link as soon as the parcel is handed\nto the carrier.\n\nDelivery times and costs by region\n\nDelivery times are counted in business days, starting on the day the parcel leaves our\nwarehouse.\n\nRegion Standard delivery Express delivery Standard cost\n\nContiguous United States 3 to 5 days 1 to 2 days USD 6.95\n\nAlaska and Hawaii 6 to 9 days 2 to 3 days USD 14.95\n\nCanada 5 to 8 days 2 to 4 days USD 12.95\n\nUnited Kingdom 7 to 10 days Not available USD 18.95\n\nEuropean Union 8 to 12 days Not available USD 19.95\n\nWe do not deliver to countries that are not listed in this table.\n\nFree shipping\n\nStandard shipping is free for orders of USD 75 or more delivered in the contiguous United\nStates. The amount is counted after discounts and before taxes. Express delivery costs an\nextra USD 15 on top of the standard cost and is never free.\n\nCustoms and import taxes\n\nOrders sent outside the United States may be charged customs duties or import taxes when\nthey arrive. These charges are set by your country and are paid by you. They are not\nincluded in the price or in the shipping cost."
+          },
+          {
+            "documentName": "account-help.pdf",
+            "page": 2,
+            "similarity": 0.23807574301051893,
+            "content": "Changing your details\n\nOpen Account settings to change your name, addresses or password. To change your email\naddress, enter the new one there and select the link we send to it. Until you do, the old\naddress stays active.\n\nOrder history\n\nOrder history lists your orders of the last 3 years, with their invoices and tracking links.\nOrders placed as a guest do not appear there.\n\nSaved payment cards\n\nYou can save up to 3 payment cards. We keep only the last four digits and the expiry date;\nthe full number stays with our payment provider. Remove a card at any time under Account\nsettings, Payment.\n\nMarketing emails\n\nTurn newsletters on or off under Account settings, Email preferences. Emails about your\norders are always sent.\n\nDeleting your account\n\nTo delete your account, open Account settings and select Delete account. The account is\nremoved after 14 days, and signing in during that time cancels the request. We keep\ninvoices for as long as tax law requires.\n\nContacting support\n\nWrite to support@northwind-outfitters.example. We answer Monday to Friday, from 9:00\na.m. to 6:00 p.m. Eastern Time, usually within 1 business day."
+          }
+        ],
+        "usage": {
+          "embeddingTokens": 20,
+          "inputTokens": 1693,
+          "outputTokens": 46
+        },
+        "costMicros": 193,
+        "durationMs": 1113
+      },
+      "answerable": true,
+      "expectedSources": [
+        {
+          "document": "refund-policy.pdf",
+          "page": 1
+        }
+      ],
+      "review": {
+        "verdict": null
+      }
+    },
+    {
+      "id": "held-out-po-box-express",
+      "question": "Can I have an express order sent to a PO box?",
+      "mustInclude": [
+        "standard",
+        "street address"
+      ],
+      "result": {
+        "outcome": "answered",
+        "content": "No. Express delivery requires a street address; PO boxes are only accepted for standard delivery. [1]",
+        "sources": [
+          {
+            "citationNumber": 1,
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "excerpt": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          }
+        ],
+        "chunks": [
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "similarity": 0.4837307585257765,
+            "content": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          },
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 1,
+            "similarity": 0.36048641877152077,
+            "content": "Shipping policy\n\nThis page explains where Northwind Outfitters delivers, how long delivery takes and what it\ncosts.\n\nOrder processing\n\nOrders placed before 1:00 p.m. Eastern Time on a business day leave our warehouse the\nsame day. Later orders, and orders placed on weekends or public holidays, leave on the\nnext business day. You receive an email with a tracking link as soon as the parcel is handed\nto the carrier.\n\nDelivery times and costs by region\n\nDelivery times are counted in business days, starting on the day the parcel leaves our\nwarehouse.\n\nRegion Standard delivery Express delivery Standard cost\n\nContiguous United States 3 to 5 days 1 to 2 days USD 6.95\n\nAlaska and Hawaii 6 to 9 days 2 to 3 days USD 14.95\n\nCanada 5 to 8 days 2 to 4 days USD 12.95\n\nUnited Kingdom 7 to 10 days Not available USD 18.95\n\nEuropean Union 8 to 12 days Not available USD 19.95\n\nWe do not deliver to countries that are not listed in this table.\n\nFree shipping\n\nStandard shipping is free for orders of USD 75 or more delivered in the contiguous United\nStates. The amount is counted after discounts and before taxes. Express delivery costs an\nextra USD 15 on top of the standard cost and is never free.\n\nCustoms and import taxes\n\nOrders sent outside the United States may be charged customs duties or import taxes when\nthey arrive. These charges are set by your country and are paid by you. They are not\nincluded in the price or in the shipping cost."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 2,
+            "similarity": 0.2885332184767615,
+            "content": "Condition of returned items\n\nReturned items must be unused, with all tags attached and in their original packaging.\n\nShoes and boots\n\nWe cannot accept shoes that have been worn outside. Shoes and boots must be unworn:\nthe soles must be clean, with no creases, scuffs or dirt. Trying them on indoors, on a clean\nfloor or carpet, is fine. Send them back inside the original shoe box, and put that box inside\nanother box or bag for shipping.\n\nItems that cannot be returned\n\nUnderwear, swimwear and socks, once the package has been opened.\nWater bottles and food containers that have been used.\nItems marked Final sale on the product page.\nProducts personalised with your name or a logo.\n\nDamaged or wrong items\n\nIf an item arrives damaged, or is not what you ordered, write to\nsupport@northwind-outfitters.example within 7 days of delivery. Include your order number\nand a photo. We send a replacement or issue a full refund, including the original shipping\ncost, and you pay nothing to send the item back.\n\nRejected returns\n\nWhen a return does not meet these conditions, we tell you by email and send the item back\nto you. You pay USD 8 for that parcel."
+          },
+          {
+            "documentName": "account-help.pdf",
+            "page": 2,
+            "similarity": 0.2652107326644235,
+            "content": "Changing your details\n\nOpen Account settings to change your name, addresses or password. To change your email\naddress, enter the new one there and select the link we send to it. Until you do, the old\naddress stays active.\n\nOrder history\n\nOrder history lists your orders of the last 3 years, with their invoices and tracking links.\nOrders placed as a guest do not appear there.\n\nSaved payment cards\n\nYou can save up to 3 payment cards. We keep only the last four digits and the expiry date;\nthe full number stays with our payment provider. Remove a card at any time under Account\nsettings, Payment.\n\nMarketing emails\n\nTurn newsletters on or off under Account settings, Email preferences. Emails about your\norders are always sent.\n\nDeleting your account\n\nTo delete your account, open Account settings and select Delete account. The account is\nremoved after 14 days, and signing in during that time cancels the request. We keep\ninvoices for as long as tax law requires.\n\nContacting support\n\nWrite to support@northwind-outfitters.example. We answer Monday to Friday, from 9:00\na.m. to 6:00 p.m. Eastern Time, usually within 1 business day."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "similarity": 0.25747595480817786,
+            "content": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          }
+        ],
+        "usage": {
+          "embeddingTokens": 12,
+          "inputTokens": 1685,
+          "outputTokens": 25
+        },
+        "costMicros": 182,
+        "durationMs": 995
+      },
+      "answerable": true,
+      "expectedSources": [
+        {
+          "document": "shipping-policy.pdf",
+          "page": 2
+        }
+      ],
+      "review": {
+        "verdict": null
+      }
+    },
+    {
+      "id": "held-out-gifted-jacket",
+      "question": "A friend gave me one of your jackets as a gift and it has a fault. Am I allowed to claim?",
+      "mustInclude": [
+        "order number"
+      ],
+      "result": {
+        "outcome": "answered",
+        "content": "Yes. The warranty stays with the product, and a gift recipient can make a claim using the order number as proof of purchase. Jackets are covered for 24 months from delivery. [1][2]",
+        "sources": [
+          {
+            "citationNumber": 1,
+            "documentName": "warranty-policy.pdf",
+            "page": 1,
+            "excerpt": "Warranty policy\n\nNorthwind Outfitters guarantees the products of its own brand against defects in materials\nand workmanship. The warranty is in addition to the rights you have by law.\n\nHow long the warranty lasts\n\nThe period starts on the day of delivery and depends on the type of product.\n\nFootwear: 12 months.\nJackets and other clothing: 24 months.\nBackpacks and bags: 36 months.\nTents and sleeping bags: 36 months.\n\nWhat the warranty covers\n\nThe warranty covers faults that come from how the product was made. Examples are seams\nthat come apart, soles that separate from the shoe, zippers that stop working, buckles that\nbreak in normal use and waterproof membranes that leak.\n\nWhat the warranty does not cover\n\nNormal wear, such as worn down soles or faded colours.\nDamage from accidents, fire, animals or improper use.\nDamage from washing or drying that goes against the care label.\nProducts that were altered or repaired by someone other than us.\nProducts of other brands, which carry the warranty of their maker.\n\nHow to make a claim\n\nWrite to support@northwind-outfitters.example with your order number, a short description\nof the fault and two photos: one of the whole product and one that shows the fault closely.\nWe reply within 2 business days and, if the photos are not enough, send you a free label to\nship the product to us.\n\nHow a claim is decided\n\nWhen the product reaches our workshop, a technician examines the seams, the materials\nand the parts that failed, and compares the damage with the way the product is meant to be\nused. This examination takes up to 10 business days, counted from the day the parcel\narrives, and we write to you as soon as it ends. If the technician confirms a manufacturing\nfault, we repair the product at no cost. If it cannot be repaired, we replace it with the same\nmodel, or with a similar model when the original is no longer sold. If neither is possible, we"
+          },
+          {
+            "citationNumber": 2,
+            "documentName": "warranty-policy.pdf",
+            "page": 2,
+            "excerpt": "issue a refund of the price you paid. If the technician finds that the fault is not covered, we\nexplain why and offer a paid repair when one is possible. You can accept the offer within 30\ndays, or ask us to return the product to you free of charge.\n\nAfter a repair or replacement\n\nA repaired or replaced product keeps the remainder of the original warranty period, and\nnever less than 3 months from the day you receive it back.\n\nProof of purchase\n\nYour order number is enough as proof of purchase. The warranty stays with the product, so\na person who received it as a present can also make a claim with that number.\n\nCare that protects your product\n\nDry wet boots at room temperature and away from heaters. Wash waterproof jackets with a\nmild detergent and no fabric softener. Store tents and sleeping bags only when they are\ncompletely dry."
+          }
+        ],
+        "chunks": [
+          {
+            "documentName": "warranty-policy.pdf",
+            "page": 1,
+            "similarity": 0.4743827205476956,
+            "content": "Warranty policy\n\nNorthwind Outfitters guarantees the products of its own brand against defects in materials\nand workmanship. The warranty is in addition to the rights you have by law.\n\nHow long the warranty lasts\n\nThe period starts on the day of delivery and depends on the type of product.\n\nFootwear: 12 months.\nJackets and other clothing: 24 months.\nBackpacks and bags: 36 months.\nTents and sleeping bags: 36 months.\n\nWhat the warranty covers\n\nThe warranty covers faults that come from how the product was made. Examples are seams\nthat come apart, soles that separate from the shoe, zippers that stop working, buckles that\nbreak in normal use and waterproof membranes that leak.\n\nWhat the warranty does not cover\n\nNormal wear, such as worn down soles or faded colours.\nDamage from accidents, fire, animals or improper use.\nDamage from washing or drying that goes against the care label.\nProducts that were altered or repaired by someone other than us.\nProducts of other brands, which carry the warranty of their maker.\n\nHow to make a claim\n\nWrite to support@northwind-outfitters.example with your order number, a short description\nof the fault and two photos: one of the whole product and one that shows the fault closely.\nWe reply within 2 business days and, if the photos are not enough, send you a free label to\nship the product to us.\n\nHow a claim is decided\n\nWhen the product reaches our workshop, a technician examines the seams, the materials\nand the parts that failed, and compares the damage with the way the product is meant to be\nused. This examination takes up to 10 business days, counted from the day the parcel\narrives, and we write to you as soon as it ends. If the technician confirms a manufacturing\nfault, we repair the product at no cost. If it cannot be repaired, we replace it with the same\nmodel, or with a similar model when the original is no longer sold. If neither is possible, we"
+          },
+          {
+            "documentName": "warranty-policy.pdf",
+            "page": 2,
+            "similarity": 0.46523840062964816,
+            "content": "issue a refund of the price you paid. If the technician finds that the fault is not covered, we\nexplain why and offer a paid repair when one is possible. You can accept the offer within 30\ndays, or ask us to return the product to you free of charge.\n\nAfter a repair or replacement\n\nA repaired or replaced product keeps the remainder of the original warranty period, and\nnever less than 3 months from the day you receive it back.\n\nProof of purchase\n\nYour order number is enough as proof of purchase. The warranty stays with the product, so\na person who received it as a present can also make a claim with that number.\n\nCare that protects your product\n\nDry wet boots at room temperature and away from heaters. Wash waterproof jackets with a\nmild detergent and no fabric softener. Store tents and sleeping bags only when they are\ncompletely dry."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 2,
+            "similarity": 0.37049619002349576,
+            "content": "Condition of returned items\n\nReturned items must be unused, with all tags attached and in their original packaging.\n\nShoes and boots\n\nWe cannot accept shoes that have been worn outside. Shoes and boots must be unworn:\nthe soles must be clean, with no creases, scuffs or dirt. Trying them on indoors, on a clean\nfloor or carpet, is fine. Send them back inside the original shoe box, and put that box inside\nanother box or bag for shipping.\n\nItems that cannot be returned\n\nUnderwear, swimwear and socks, once the package has been opened.\nWater bottles and food containers that have been used.\nItems marked Final sale on the product page.\nProducts personalised with your name or a logo.\n\nDamaged or wrong items\n\nIf an item arrives damaged, or is not what you ordered, write to\nsupport@northwind-outfitters.example within 7 days of delivery. Include your order number\nand a photo. We send a replacement or issue a full refund, including the original shipping\ncost, and you pay nothing to send the item back.\n\nRejected returns\n\nWhen a return does not meet these conditions, we tell you by email and send the item back\nto you. You pay USD 8 for that parcel."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "similarity": 0.3217323243293274,
+            "content": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          },
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "similarity": 0.25293730634736256,
+            "content": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          }
+        ],
+        "usage": {
+          "embeddingTokens": 23,
+          "inputTokens": 1703,
+          "outputTokens": 45
+        },
+        "costMicros": 194,
+        "durationMs": 1098
+      },
+      "answerable": true,
+      "expectedSources": [
+        {
+          "document": "warranty-policy.pdf",
+          "page": 2
+        }
+      ],
+      "review": {
+        "verdict": null
+      }
+    },
+    {
+      "id": "held-out-cancel-order",
+      "question": "Can I cancel my order before it leaves your warehouse?",
+      "mustInclude": [],
+      "result": {
+        "outcome": "not_found",
+        "reason": "no_answer",
+        "content": "I couldn't find this in the help documents.",
+        "chunks": [
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "similarity": 0.3644960000657844,
+            "content": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "similarity": 0.35059425510568176,
+            "content": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          },
+          {
+            "documentName": "account-help.pdf",
+            "page": 2,
+            "similarity": 0.3320800220933522,
+            "content": "Changing your details\n\nOpen Account settings to change your name, addresses or password. To change your email\naddress, enter the new one there and select the link we send to it. Until you do, the old\naddress stays active.\n\nOrder history\n\nOrder history lists your orders of the last 3 years, with their invoices and tracking links.\nOrders placed as a guest do not appear there.\n\nSaved payment cards\n\nYou can save up to 3 payment cards. We keep only the last four digits and the expiry date;\nthe full number stays with our payment provider. Remove a card at any time under Account\nsettings, Payment.\n\nMarketing emails\n\nTurn newsletters on or off under Account settings, Email preferences. Emails about your\norders are always sent.\n\nDeleting your account\n\nTo delete your account, open Account settings and select Delete account. The account is\nremoved after 14 days, and signing in during that time cancels the request. We keep\ninvoices for as long as tax law requires.\n\nContacting support\n\nWrite to support@northwind-outfitters.example. We answer Monday to Friday, from 9:00\na.m. to 6:00 p.m. Eastern Time, usually within 1 business day."
+          },
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 1,
+            "similarity": 0.3261044265311144,
+            "content": "Shipping policy\n\nThis page explains where Northwind Outfitters delivers, how long delivery takes and what it\ncosts.\n\nOrder processing\n\nOrders placed before 1:00 p.m. Eastern Time on a business day leave our warehouse the\nsame day. Later orders, and orders placed on weekends or public holidays, leave on the\nnext business day. You receive an email with a tracking link as soon as the parcel is handed\nto the carrier.\n\nDelivery times and costs by region\n\nDelivery times are counted in business days, starting on the day the parcel leaves our\nwarehouse.\n\nRegion Standard delivery Express delivery Standard cost\n\nContiguous United States 3 to 5 days 1 to 2 days USD 6.95\n\nAlaska and Hawaii 6 to 9 days 2 to 3 days USD 14.95\n\nCanada 5 to 8 days 2 to 4 days USD 12.95\n\nUnited Kingdom 7 to 10 days Not available USD 18.95\n\nEuropean Union 8 to 12 days Not available USD 19.95\n\nWe do not deliver to countries that are not listed in this table.\n\nFree shipping\n\nStandard shipping is free for orders of USD 75 or more delivered in the contiguous United\nStates. The amount is counted after discounts and before taxes. Express delivery costs an\nextra USD 15 on top of the standard cost and is never free.\n\nCustoms and import taxes\n\nOrders sent outside the United States may be charged customs duties or import taxes when\nthey arrive. These charges are set by your country and are paid by you. They are not\nincluded in the price or in the shipping cost."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 2,
+            "similarity": 0.31494640820812525,
+            "content": "Condition of returned items\n\nReturned items must be unused, with all tags attached and in their original packaging.\n\nShoes and boots\n\nWe cannot accept shoes that have been worn outside. Shoes and boots must be unworn:\nthe soles must be clean, with no creases, scuffs or dirt. Trying them on indoors, on a clean\nfloor or carpet, is fine. Send them back inside the original shoe box, and put that box inside\nanother box or bag for shipping.\n\nItems that cannot be returned\n\nUnderwear, swimwear and socks, once the package has been opened.\nWater bottles and food containers that have been used.\nItems marked Final sale on the product page.\nProducts personalised with your name or a logo.\n\nDamaged or wrong items\n\nIf an item arrives damaged, or is not what you ordered, write to\nsupport@northwind-outfitters.example within 7 days of delivery. Include your order number\nand a photo. We send a replacement or issue a full refund, including the original shipping\ncost, and you pay nothing to send the item back.\n\nRejected returns\n\nWhen a return does not meet these conditions, we tell you by email and send the item back\nto you. You pay USD 8 for that parcel."
+          }
+        ],
+        "usage": {
+          "embeddingTokens": 11,
+          "inputTokens": 1684,
+          "outputTokens": 7
+        },
+        "costMicros": 173,
+        "durationMs": 907
+      },
+      "answerable": false,
+      "expectedSources": [],
+      "review": {
+        "verdict": null,
+        "inventsPolicy": null
+      }
+    },
+    {
+      "id": "held-out-student-discount",
+      "question": "Do you give a discount to students?",
+      "mustInclude": [],
+      "result": {
+        "outcome": "not_found",
+        "reason": "below_threshold",
+        "content": "I couldn't find this in the help documents.",
+        "chunks": [
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 1,
+            "similarity": 0.29317214479248976,
+            "content": "Shipping policy\n\nThis page explains where Northwind Outfitters delivers, how long delivery takes and what it\ncosts.\n\nOrder processing\n\nOrders placed before 1:00 p.m. Eastern Time on a business day leave our warehouse the\nsame day. Later orders, and orders placed on weekends or public holidays, leave on the\nnext business day. You receive an email with a tracking link as soon as the parcel is handed\nto the carrier.\n\nDelivery times and costs by region\n\nDelivery times are counted in business days, starting on the day the parcel leaves our\nwarehouse.\n\nRegion Standard delivery Express delivery Standard cost\n\nContiguous United States 3 to 5 days 1 to 2 days USD 6.95\n\nAlaska and Hawaii 6 to 9 days 2 to 3 days USD 14.95\n\nCanada 5 to 8 days 2 to 4 days USD 12.95\n\nUnited Kingdom 7 to 10 days Not available USD 18.95\n\nEuropean Union 8 to 12 days Not available USD 19.95\n\nWe do not deliver to countries that are not listed in this table.\n\nFree shipping\n\nStandard shipping is free for orders of USD 75 or more delivered in the contiguous United\nStates. The amount is counted after discounts and before taxes. Express delivery costs an\nextra USD 15 on top of the standard cost and is never free.\n\nCustoms and import taxes\n\nOrders sent outside the United States may be charged customs duties or import taxes when\nthey arrive. These charges are set by your country and are paid by you. They are not\nincluded in the price or in the shipping cost."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 1,
+            "similarity": 0.2585254066482836,
+            "content": "Refund policy\n\nThis policy explains how to send an order back to Northwind Outfitters and how we pay you\nagain. It applies to everything bought on our online store.\n\nTime limit\n\nYou have 30 days from the day your order is delivered to ask for a refund. The day of\ndelivery is shown in your order history. Requests made after those 30 days are not\naccepted, but a faulty product may still be covered by our warranty.\n\nHow to start a return\n\n1. Sign in to your account and open Order history.\n2. Choose the order and select Return items.\n3. Pick the items and the reason for the return.\n4. Print the return label and attach it to the parcel.\n5. Hand the parcel to the carrier within 7 days of receiving the label.\n\nIf you checked out as a guest, write to support@northwind-outfitters.example with your order\nnumber and we will send you the label.\n\nCost of returning\n\nReturn labels are free for orders delivered in the United States. For all other countries, a\nreturn fee of USD 12 is deducted from your refund. The fee is never charged when we sent\na wrong or damaged item.\n\nWhen you receive your refund\n\nOur warehouse checks each return within 3 business days of its arrival. We then issue the\nrefund to the card or account used for the purchase. Your bank may take another 5 to 10\nbusiness days to show it. The original shipping cost is refunded only when you send the\nwhole order back."
+          },
+          {
+            "documentName": "refund-policy.pdf",
+            "page": 2,
+            "similarity": 0.23808820638538852,
+            "content": "Condition of returned items\n\nReturned items must be unused, with all tags attached and in their original packaging.\n\nShoes and boots\n\nWe cannot accept shoes that have been worn outside. Shoes and boots must be unworn:\nthe soles must be clean, with no creases, scuffs or dirt. Trying them on indoors, on a clean\nfloor or carpet, is fine. Send them back inside the original shoe box, and put that box inside\nanother box or bag for shipping.\n\nItems that cannot be returned\n\nUnderwear, swimwear and socks, once the package has been opened.\nWater bottles and food containers that have been used.\nItems marked Final sale on the product page.\nProducts personalised with your name or a logo.\n\nDamaged or wrong items\n\nIf an item arrives damaged, or is not what you ordered, write to\nsupport@northwind-outfitters.example within 7 days of delivery. Include your order number\nand a photo. We send a replacement or issue a full refund, including the original shipping\ncost, and you pay nothing to send the item back.\n\nRejected returns\n\nWhen a return does not meet these conditions, we tell you by email and send the item back\nto you. You pay USD 8 for that parcel."
+          },
+          {
+            "documentName": "account-help.pdf",
+            "page": 2,
+            "similarity": 0.2346813864867494,
+            "content": "Changing your details\n\nOpen Account settings to change your name, addresses or password. To change your email\naddress, enter the new one there and select the link we send to it. Until you do, the old\naddress stays active.\n\nOrder history\n\nOrder history lists your orders of the last 3 years, with their invoices and tracking links.\nOrders placed as a guest do not appear there.\n\nSaved payment cards\n\nYou can save up to 3 payment cards. We keep only the last four digits and the expiry date;\nthe full number stays with our payment provider. Remove a card at any time under Account\nsettings, Payment.\n\nMarketing emails\n\nTurn newsletters on or off under Account settings, Email preferences. Emails about your\norders are always sent.\n\nDeleting your account\n\nTo delete your account, open Account settings and select Delete account. The account is\nremoved after 14 days, and signing in during that time cancels the request. We keep\ninvoices for as long as tax law requires.\n\nContacting support\n\nWrite to support@northwind-outfitters.example. We answer Monday to Friday, from 9:00\na.m. to 6:00 p.m. Eastern Time, usually within 1 business day."
+          },
+          {
+            "documentName": "account-help.pdf",
+            "page": 1,
+            "similarity": 0.2062846392075155,
+            "content": "Account help\n\nThis guide explains how to manage your account on the Northwind Outfitters online store.\n\nCreating an account\n\nSelect Sign in at the top of any page, then Create account. Enter your name, your email\naddress and a password. We send a confirmation email, and the account is active after you\nselect the link in it. The link is valid for 24 hours. You can also buy without an account, as a\nguest.\n\nPassword rules\n\nA password must have at least 12 characters. It may contain spaces, so a short sentence\nworks well. Do not use the same password on other sites.\n\nReset your password\n\n1. Select Sign in, then Forgot password.\n2. Enter the email address of your account and select Send link.\n3. Open the email from Northwind Outfitters and select the reset link.\n4. Type a new password twice and select Save.\n\nThe reset link works once and expires after 60 minutes. If the email does not arrive within 10\nminutes, look in your spam folder and then ask for a new link. For your security, we never\nask for your password by email or phone, and our support team cannot see it or set it for\nyou.\n\nLocked accounts\n\nAfter 5 failed sign-in attempts in a row, the account is locked for 15 minutes. Wait for the lock\nto end, or reset your password, which unlocks the account at once."
+          },
+          {
+            "documentName": "shipping-policy.pdf",
+            "page": 2,
+            "similarity": 0.16980822626642245,
+            "content": "Tracking your order\n\nOpen Order history in your account and select Track parcel. The tracking page can take up\nto 24 hours to show the first update from the carrier.\n\nChanging the address\n\nYou can change the delivery address within 1 hour of placing the order, from Order history.\nAfter that the parcel is already being prepared, and the address can no longer be changed.\n\nLate or lost parcels\n\nA parcel is late when it has not arrived 3 business days after the longest delivery time of\nyour region. Write to support@northwind-outfitters.example with your order number. We\nopen a search with the carrier, which takes up to 5 business days. If the parcel is not found,\nwe send the order again at no cost or issue a full refund, as you prefer.\n\nParcel marked as delivered but not received\n\nCheck with your neighbours and at your building reception first. If the parcel does not turn up\nwithin 2 business days, contact us. You must report it within 10 days of the delivery date\nshown by the carrier.\n\nPost office boxes\n\nWe can deliver to post office boxes with standard delivery only. Express delivery needs a\nstreet address."
+          }
+        ],
+        "usage": {
+          "embeddingTokens": 8,
+          "inputTokens": 0,
+          "outputTokens": 0
+        },
+        "costMicros": 1,
+        "durationMs": 443
+      },
+      "answerable": false,
+      "expectedSources": [],
+      "review": {
+        "verdict": null,
+        "inventsPolicy": null
+      }
+    }
+  ]
+}
