@@ -6,6 +6,8 @@ describe("the public API of chat", () => {
   it("exports these values only", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "ChatPanel",
+      "ConversationList",
+      "ConversationView",
       "answerPromptVersion",
       "findConversation",
       "listConversations",
