@@ -3,21 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ConversationPage from "@/app/admin/conversations/[id]/page";
 import ConversationsPage from "@/app/admin/conversations/page";
+import UnansweredQuestionsPage from "@/app/admin/unanswered-questions/page";
 
 import { fakeAdminEnv } from "./support/admin-env";
 
 // Each page checks the session inside <Suspense>, before it reads its input or
 // the database (ADR 0017). Playwright checks what a browser receives.
 
-const { listConversations, findConversation } = vi.hoisted(() => ({
-  listConversations: vi.fn(),
-  findConversation: vi.fn(),
-}));
+const { listConversations, findConversation, listUnansweredQuestions } =
+  vi.hoisted(() => ({
+    listConversations: vi.fn(),
+    findConversation: vi.fn(),
+    listUnansweredQuestions: vi.fn(),
+  }));
 
 vi.mock("@/features/chat", () => ({
   listConversations,
   findConversation,
+  listUnansweredQuestions,
   ConversationList: () => null,
+  UnansweredList: () => null,
   ConversationView: () => null,
 }));
 vi.mock("next/headers", () => ({
@@ -53,6 +58,11 @@ describe.each([
     (input: Promise<never>) =>
       ConversationPage({ params: input, searchParams: input }),
   ],
+  [
+    "the unanswered questions",
+    (input: Promise<never>) =>
+      UnansweredQuestionsPage({ searchParams: input, params: input }),
+  ],
 ])("%s page", (_, render) => {
   it("is only a Suspense with a neutral loading text", () => {
     const page = render(watched()) as ReactElement<Props>;
@@ -77,5 +87,6 @@ describe.each([
     expect(input.then).not.toHaveBeenCalled();
     expect(listConversations).not.toHaveBeenCalled();
     expect(findConversation).not.toHaveBeenCalled();
+    expect(listUnansweredQuestions).not.toHaveBeenCalled();
   });
 });

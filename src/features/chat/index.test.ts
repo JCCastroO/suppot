@@ -8,6 +8,7 @@ describe("the public API of chat", () => {
       "ChatPanel",
       "ConversationList",
       "ConversationView",
+      "UnansweredList",
       "answerPromptVersion",
       "findConversation",
       "listConversations",

@@ -22,12 +22,13 @@ describe("the admin navigation", () => {
     expect(links()).toEqual([
       ["Documents", "/admin/documents", "page"],
       ["Conversations", "/admin/conversations", null],
+      ["Unanswered questions", "/admin/unanswered-questions", null],
     ]);
   });
 
   it("marks none on a page that is not one of them", () => {
     render(<AdminNav />);
 
-    expect(links().map(([, , current]) => current)).toEqual([null, null]);
+    expect(links().map(([, , current]) => current)).toEqual([null, null, null]);
   });
 });

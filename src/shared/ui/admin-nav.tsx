@@ -4,6 +4,7 @@
 const pages = [
   { href: "/admin/documents", label: "Documents" },
   { href: "/admin/conversations", label: "Conversations" },
+  { href: "/admin/unanswered-questions", label: "Unanswered questions" },
 ] as const;
 
 export type AdminPath = (typeof pages)[number]["href"];
