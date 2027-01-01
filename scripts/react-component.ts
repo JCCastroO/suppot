@@ -1,4 +1,5 @@
-// Must be the first import of scripts/eval.ts (ADR 0026). With the
+// Must be the first import of a script that loads @/features/chat: eval.ts and
+// delete-old-conversations.ts (ADR 0026, ADR 0028). With the
 // react-server condition, React exports no `Component`, and @/features/chat
 // also exports a component whose class extends it when it is loaded. Nothing
 // is rendered in a script, so an empty class is enough.

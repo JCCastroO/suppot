@@ -5,7 +5,7 @@
 // and the options are in docs/eval/README.md.
 
 // First, so that @/features/chat can be loaded.
-import "./evaluation/react-component";
+import "./react-component";
 
 import { join, relative } from "node:path";
 
