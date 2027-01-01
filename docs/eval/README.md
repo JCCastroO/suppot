@@ -96,6 +96,7 @@ be chance.
 | Report | The one thing changed | Counts | Cost | Duration | Decision |
 |---|---|---|---|---|---|
 | [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
+| [top-k-3](2027-01-01T13-04-13Z-top-k-3.md) | `RETRIEVAL_TOP_K` 3 instead of 5 | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.002454 | 20.6 s | Rejected: the default stays 5 |
 
 ### Extraction and chunking after the baseline
 
@@ -149,3 +150,26 @@ cost and duration are compared with those of the baseline. The rule in
 gets better, which cannot happen after a perfect baseline. Issue #153 says that
 a lower number of chunks becomes the default only if no question gets worse.
 Otherwise the default stays 5. No answer of an adopted run may invent a policy.
+
+**Result: rejected.** The default stays 5, and no code changed. Compared with the
+baseline, the last adopted run:
+
+| | Baseline, K of 5 | K of 3 |
+|---|---|---|
+| Counts | See the run log | The same |
+| Input tokens | 33,996 | 21,623 (36% fewer) |
+| Output tokens | 563 | 552 |
+| Embedding tokens | 280 | 280 |
+| Cost | $0.003697 | $0.002454 (34% less) |
+| Duration | 23.6 s | 20.6 s |
+
+- No question got worse, so the condition of issue #153 was met. That condition
+  allows a lower default, but does not require it.
+- No count got better either, so the rule in
+  [Adopting a change](#adopting-a-change) was not met.
+- The saving is about $0.00006 per question. It does not outweigh the risk in the
+  caveat above: 3 chunks may be too few for a company with more documents.
+- Every search returned exactly 3 of the 8 chunks (37.5%). The chosen K of 5
+  returns 5 of them (62.5%).
+- The documents were imported again for this run, with the same code. As the
+  change was rejected, there was no second run.
