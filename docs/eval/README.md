@@ -280,14 +280,15 @@ with the `none` side:
 | Input tokens | 34,439 | 34,433 | 34,439 |
 | Output tokens | 552 | 548 | 548 |
 | Most output tokens of one call | 66 | 66 | 66 |
-| Calls that used all 400 output tokens | 0 of 21 | 0 of 21 | 0 of 21 |
+| Answer calls that used all 400 output tokens | 0 of 20 | 0 of 20 | 0 of 20 |
 | Errors | 0 | 0 | 0 |
 | Answers with Markdown | 0 | 0 | 0 |
 | Embedding tokens | 280 | 280 | 280 |
 | Cost | $0.003737 | $0.003734 | $0.003736 |
 | Duration | 22.8 s | 21.0 s | 23.1 s |
 
-The calls are the 20 questions and the previous question of the follow-up. The
+The answer calls are those of the 20 questions and of the previous question of the
+follow-up, less one: the
 question whose best score is below the threshold calls no answer model.
 
 - The quality is equal, so no count got better, and the rule in
@@ -307,7 +308,8 @@ question whose best score is below the threshold calls no answer model.
 - The documents were not imported again. The local database held those of the
   import of 13:03 UTC, made for the
   [top-k-3 run](2027-01-01T13-04-13Z-top-k-3.md), not the later one of the
-  `none` runs. The four PDFs and the code that imports them are the same, and
+  `none` runs, which used a separate local database. The four PDFs and the code
+  that imports them are the same, and
   the text of the 8 chunks is the same as in the `none` report. The similarity
   scores differ from those of that report by less than 0.0001.
 - As the change was rejected, there was no second run.
