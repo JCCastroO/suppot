@@ -87,6 +87,87 @@ export async function deleteGlobalRow(date: string): Promise<void> {
   );
 }
 
+export type NewExchange = {
+  question: string;
+  /** Without one, the question has no reply. */
+  reply?: {
+    outcome: "answered" | "not_found" | "error";
+    content: string;
+    /** Saved without a chunk, as after their document was deleted. */
+    sources?: {
+      documentName: string;
+      page: number;
+      excerpt: string;
+      score: number;
+    }[];
+  };
+};
+
+/**
+ * Inserts a conversation and returns its id. Its questions are a second apart,
+ * from `createdAt` on.
+ */
+export async function insertConversation({
+  visitorId,
+  createdAt,
+  exchanges,
+}: {
+  visitorId: string;
+  createdAt: Date;
+  exchanges: NewExchange[];
+}): Promise<string> {
+  return withClient(async (client) => {
+    const insert = async (sql: string, values: unknown[]) =>
+      (await client.query<{ id: string }>(`${sql} RETURNING id`, values))
+        .rows[0].id;
+    const conversationId = await insert(
+      "INSERT INTO conversations (visitor_id, created_at) VALUES ($1, $2)",
+      [visitorId, createdAt],
+    );
+    const insertMessage = `INSERT INTO messages
+      (conversation_id, role, content, outcome, reply_to_id, created_at)
+      VALUES ($1, $2, $3, $4, $5, $6)`;
+
+    for (const [index, { question, reply }] of exchanges.entries()) {
+      const askedAt = new Date(createdAt.getTime() + index * 1000);
+      const questionId = await insert(insertMessage, [
+        conversationId,
+        "user",
+        question,
+        null,
+        null,
+        askedAt,
+      ]);
+      if (!reply) continue;
+
+      const replyId = await insert(insertMessage, [
+        conversationId,
+        "assistant",
+        reply.content,
+        reply.outcome,
+        questionId,
+        askedAt,
+      ]);
+      for (const [position, source] of (reply.sources ?? []).entries()) {
+        await insert(
+          `INSERT INTO message_sources
+            (message_id, citation_number, document_name, page, excerpt, score)
+            VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            replyId,
+            position + 1,
+            source.documentName,
+            source.page,
+            source.excerpt,
+            source.score,
+          ],
+        );
+      }
+    }
+    return conversationId;
+  });
+}
+
 async function withClient<T>(run: (client: Client) => Promise<T>): Promise<T> {
   // Never DATABASE_URL, which may be the database of a developer.
   const connectionString = process.env.E2E_DATABASE_URL;
