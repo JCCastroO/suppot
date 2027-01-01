@@ -122,6 +122,11 @@ test("retries and logs out with the keyboard", async ({ page }) => {
 
   await page.reload();
   await expect(documents(page)).toContainText("manual.pdf");
+  // The links of the admin pages come first.
+  for (const name of ["Documents", "Conversations"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(logOutButton(page)).toBeFocused();
   await page.keyboard.press("Enter");

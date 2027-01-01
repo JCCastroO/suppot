@@ -243,16 +243,16 @@ test("a question sent through the chat appears after a reload", async ({
   await expect(
     chat.locator('script[src^="https://challenges.cloudflare.com/"]'),
   ).toBeAttached();
-  const answered = chat.waitForResponse("**/api/messages");
   await chat.getByRole("textbox", { name: "Your question" }).fill(question);
   await chat.keyboard.press("Enter");
-  // The stream ends after the reply is saved.
-  await (await answered).finished();
+  // There are no documents, so this is the reply. It is shown once saved.
+  await expect(
+    chat.getByRole("listitem").getByText("I couldn't find this"),
+  ).toBeVisible();
 
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).getByRole("link")).toHaveText(question);
-  // There are no documents.
   await expect(rows(page)).toContainText("Has an unanswered question");
 });
 
@@ -282,9 +282,7 @@ test("keeps the excerpt of a deleted document", async ({
   await expect(sources).toContainText("[1] manual.pdf");
   await expect(sources).not.toContainText("Document deleted");
 
-  const { documents } = await (
-    await page.request.get("/api/documents")
-  ).json();
+  const documents = await (await page.request.get("/api/documents")).json();
   const deleted = await page.request.delete(
     `/api/documents/${documents[0].id}`,
     { headers: { origin: new URL(baseURL!).origin } },
