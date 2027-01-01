@@ -6,6 +6,18 @@ export {
   type OpenedAnswer,
 } from "./server/answer-question";
 export { answerPromptVersion } from "./server/answer-prompt";
+export {
+  findConversation,
+  listConversations,
+  listUnansweredQuestions,
+  type ConversationDetail,
+  type ConversationExchange,
+  type ConversationReply,
+  type ConversationSummary,
+  type Page,
+  type SavedSource,
+  type UnansweredQuestion,
+} from "./server/conversation-history";
 export type { ChatEvent, ChatSource, StreamErrorCode } from "./chat-events";
 export { postMessage } from "./server/post-message";
 export { maxQuestionLength } from "./question-limits";
