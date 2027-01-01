@@ -97,6 +97,8 @@ be chance.
 |---|---|---|---|---|---|
 | [baseline](2026-12-31T20-17-13Z-baseline.md) | Nothing | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003697 | 23.6 s | Baseline for the next runs |
 | [top-k-3](2027-01-01T13-04-13Z-top-k-3.md) | `RETRIEVAL_TOP_K` 3 instead of 5 | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.002454 | 20.6 s | Rejected: the default stays 5 |
+| [plain-text](2027-01-01T13-42-47Z-plain-text.md) | Prompt `answer-2` instead of `answer-1` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003737 | 22.8 s | Adopted, by an [exception](#answer-prompt-plain-text) for this change |
+| [plain-text-confirmation](2027-01-01T13-43-25Z-plain-text-confirmation.md) | Nothing: the second run of `answer-2` | Retrieval hits 14 of 14, expected page cited 14 of 14, correct refusals 6 of 6, wrong refusals 0 of 14, correct answers 20 of 20 (14 answers, 6 refusals), invented policies 0 of 6 | $0.003734 | 21.0 s | Confirms `answer-2` |
 
 ### Extraction and chunking after the baseline
 
@@ -215,3 +217,25 @@ is adopted if:
 - and a second run confirms it.
 
 Otherwise it is rejected, and the prompt is not merged.
+
+**Result: adopted.** The prompt is now `answer-2`. Compared with the baseline:
+
+| | Baseline, `answer-1` | `answer-2` | `answer-2`, second run |
+|---|---|---|---|
+| Answers with Markdown | 1 of 20 | 0 of 20 | 0 of 20 |
+| Counts | See the run log | The same | The same |
+| Input tokens | 33,996 | 34,439 | 34,433 |
+| Output tokens | 563 | 552 | 548 |
+| Cost | $0.003697 | $0.003737 | $0.003734 |
+| Duration | 23.6 s | 22.8 s | 21.0 s |
+
+- All four conditions of the exception were met.
+- An AI compared the answers with the documents and recommended "correct" for all
+  20 in both runs. The owner of the project confirmed the verdicts, and that
+  numbered steps do not count as Markdown.
+- `refund-fee-abroad` and `warranty-coverage` were judged as in the baseline. The
+  first speaks of returns from outside the United States, and the policy of
+  orders delivered to other countries. The second does not say that only the
+  company's own brand is covered.
+- The four PDFs were imported once, into an empty database, for both runs.
+- Two runs of 20 questions do not prove that the model never writes Markdown.
