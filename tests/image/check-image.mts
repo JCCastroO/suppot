@@ -232,12 +232,15 @@ async function checkImage(): Promise<void> {
 
   // The app of the check before has a connection to the database and no open
   // request. 143 is the code of a shutdown that Next.js completed (ADR 0029): a
-  // container that is killed after the 10 seconds of `docker stop` has 137.
+  // container that `docker stop` had to kill has 137. The time is checked too, as
+  // the default limit of `docker stop` is not the same in every engine.
   await check("docker stop ends the app with exit code 143", () => {
     const start = Date.now();
     docker("stop", appContainer);
-    console.log(`  stopped in ${Date.now() - start} ms`);
+    const time = Date.now() - start;
+    console.log(`  stopped in ${time} ms`);
     assert.equal(inspectApp("{{.State.ExitCode}}"), "143");
+    assert.ok(time < 10_000, `docker stop took ${time} ms`);
   });
 
   await check("after SIGTERM, no new connection is accepted", async () => {
