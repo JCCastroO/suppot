@@ -89,8 +89,8 @@ jobs:
 
   docker:
     # Builds the production image without pushing it, and checks it (spec 13):
-    # its user, its history, Argon2, the health check without a database and that
-    # a start creates no table.
+    # its user, its history, Argon2, the health check without a database, that a
+    # start creates no table and that it stops cleanly (ADR 0029).
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
