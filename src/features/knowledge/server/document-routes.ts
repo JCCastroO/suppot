@@ -1,6 +1,8 @@
 // The handlers of /api/documents (spec 07). src/app guards them with
 // `adminRoute`, because a feature does not import access (ADR 0001).
 
+import { after } from "next/server";
+
 import { errorResponse } from "@/shared/lib/errors";
 import { logger } from "@/shared/lib/logger";
 
@@ -23,7 +25,8 @@ export async function getDocuments(): Promise<Response> {
 /**
  * Imports the PDF of the `file` field and answers once that has ended. The
  * signal of the request is not passed on: an admin who leaves after the file
- * was sent does not stop the import (ADR 0018).
+ * was sent does not stop the import (ADR 0018), and a shutdown waits for it
+ * (ADR 0029).
  */
 export async function uploadDocument(request: Request): Promise<Response> {
   // First, so that it covers the whole request, the body included.
@@ -38,7 +41,12 @@ export async function uploadDocument(request: Request): Promise<Response> {
     return response;
   }
 
-  const imported = await ingestDocument(upload.value, signal);
+  const importing = ingestDocument(upload.value, signal);
+  // Never rejects: Next.js would print the error without our logger (ADR 0020).
+  const ended = importing.catch(() => {});
+  after(() => ended);
+
+  const imported = await importing;
   if (!imported.ok) return refusal(imported.error.code);
 
   return Response.json(imported.value, { status: 201 });

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
+import { after } from "next/server";
 import {
   afterAll,
   afterEach,
@@ -38,7 +39,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/cache", () => ({ io: async () => {} }));
 // Outside a request, the real connection() throws.
-vi.mock("next/server", () => ({ connection: vi.fn() }));
+vi.mock("next/server", () => ({ connection: vi.fn(), after: vi.fn() }));
 
 const host = "admin.example.com";
 const origin = `https://${host}`;
@@ -65,6 +66,7 @@ beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", signInAdminEnv.SESSION_SECRET);
   vi.stubEnv("ADMIN_PASSWORD_HASH", signInAdminEnv.ADMIN_PASSWORD_HASH);
   jar.clear();
+  vi.mocked(after).mockClear();
   const result = await login(fakeAdminPassword, "203.0.113.2");
   expect(result.ok).toBe(true);
 });
@@ -172,6 +174,14 @@ function duringEmbedding(before: () => unknown) {
 }
 
 const rows = () => getDb().select().from(documents);
+
+/** What after() was given, run as Next.js runs it once the response closes. */
+const registered = () =>
+  vi
+    .mocked(after)
+    .mock.calls.map(async ([task]) =>
+      typeof task === "function" ? task() : task,
+    );
 
 async function expectError(
   response: Response,
@@ -521,6 +531,69 @@ describe("a failure during the import", () => {
     expect(await rows()).toMatchObject([
       { status: "failed", errorCode: "INTERNAL_ERROR" },
     ]);
+  });
+});
+
+// A shutdown waits for what after() was given (ADR 0029).
+describe("the registration with after()", () => {
+  it("is made while the import runs, and settles when it has ended", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const embed = duringEmbedding(() => held);
+    const answer = upload();
+    await expect.poll(() => embed.mock.calls.length).toBe(1);
+
+    expect(after).toHaveBeenCalledOnce();
+    let settled = false;
+    const [ending] = registered();
+    void ending.then(() => (settled = true));
+    // Lets an early settlement arrive.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+    release();
+
+    await ending;
+    expect(await rows()).toMatchObject([{ status: "ready" }]);
+    expect((await answer).status).toBe(201);
+  });
+
+  it("does not reject for a failing import, which the handler sees", async () => {
+    vi.spyOn(getAiProvider(), "embed").mockRejectedValue(
+      new Error("An internal detail"),
+    );
+
+    await expectRefusal(await upload(), 500, "INTERNAL_ERROR");
+
+    expect(after).toHaveBeenCalledOnce();
+    await expect(registered()[0]).resolves.toBeUndefined();
+  });
+
+  it.each<[string, number, () => Request]>([
+    ["a body without a file", 400, () => post(formOf(fileOf(), "other"))],
+    [
+      "a body that is too large",
+      413,
+      () =>
+        post(streamOf([]).stream, {
+          headers: {
+            ...multipart,
+            "content-length": String(bodyLimit + 1),
+          },
+        }),
+    ],
+    [
+      "a browser that leaves during the body",
+      400,
+      () =>
+        post(streamOf([partialBody()], "break").stream, {
+          headers: multipart,
+        }),
+    ],
+  ])("is not made for %s", async (_, status, request) => {
+    const response = await POST(request());
+
+    expect(response.status).toBe(status);
+    expect(after).not.toHaveBeenCalled();
   });
 });
 
