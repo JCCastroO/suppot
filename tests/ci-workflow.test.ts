@@ -131,11 +131,12 @@ describe("the CI workflow", () => {
     ]);
   });
 
-  it("checks infra/ with one exact Terraform version", () => {
+  it("checks infra/ with one exact Terraform version, and its script", () => {
     expect(commands("terraform")).toEqual([
       "terraform fmt -check -recursive",
       "terraform init -backend=false -lockfile=readonly",
       "terraform validate",
+      "bash -n bootstrap/state-storage.sh",
     ]);
     expect(jobs.terraform).toMatch(
       /^ {4}defaults:\n {6}run:\n {8}working-directory: infra$/m,

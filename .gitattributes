@@ -1,2 +1,4 @@
 # The demo documents are binary: Git must not convert their line endings.
 *.pdf binary
+# The shell scripts run in Bash, which fails on CRLF.
+*.sh text eol=lf
