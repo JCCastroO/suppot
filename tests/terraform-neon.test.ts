@@ -88,16 +88,27 @@ describe("the Neon connection URIs", () => {
     expect(connection).toMatch(new RegExp(`^  ${line}$`, "m"));
   });
 
+  // Each condition is pinned as exact text, up to its message, so that nothing
+  // can be added to it, such as "|| true".
   it("checks that no URI is empty", () => {
     expect(connection).toContain(
-      'condition = self.uri != null && self.uri != "" && ' +
-        'self.uri_pooler != null && self.uri_pooler != ""',
+      [
+        'condition = self.uri != null && self.uri != "" && self.uri_pooler != null && self.uri_pooler != ""',
+        '      error_message = "Neon returned an empty connection URI."',
+      ].join("\n"),
     );
   });
 
   it("checks that both URIs are of the same endpoint", () => {
-    expect(connection).toMatch(
-      /condition = try\(\s+regex\(.*self\.uri_pooler\)\[0\] ==\s+replace\(regex\(.*self\.uri\)\[0\], .*"\$1-pooler"\),\s+false\s+\)/,
+    expect(connection).toContain(
+      [
+        "condition = try(",
+        '        regex("^postgres(?:ql)?://[^/]*@([^/:?]+)", self.uri_pooler)[0] ==',
+        '        replace(regex("^postgres(?:ql)?://[^/]*@([^/:?]+)", self.uri)[0], "/^([^.]+)/", "$1-pooler"),',
+        "        false",
+        "      )",
+        '      error_message = "The pooled and the direct connection URI of Neon are not of the same endpoint."',
+      ].join("\n"),
     );
   });
 
