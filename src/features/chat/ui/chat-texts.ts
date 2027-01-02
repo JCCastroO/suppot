@@ -6,7 +6,7 @@ import { conversationRetentionDays } from "../conversation-retention";
 
 export const chatTexts = {
   /** Before the first question. The owner approved the words (ADR 0028). */
-  storageNotice: `Your questions are stored for ${conversationRetentionDays} days and can be read by our team. Please don't share personal information.`,
+  storageNotice: `Your questions are sent to OpenAI to generate answers, stored for ${conversationRetentionDays} days and can be read by our team. Please don't share personal information.`,
   /** Each is answered by the documents of the demo. */
   suggestedQuestions: [
     "Can I return shoes I've already worn?",
