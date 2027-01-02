@@ -47,8 +47,14 @@ describe("the Terraform providers", () => {
     );
   });
 
+  it("configures providers in providers.tf only", () => {
+    expect(allCode.match(/^\s*provider\s+"/gm)).toHaveLength(providers.length);
+  });
+
+  // Only the file of the providers: resources may use these names, such as the
+  // tenant_id of a key vault.
   it("gives no provider a credential", () => {
-    expect(allCode).not.toMatch(
+    expect(files["providers.tf"]).not.toMatch(
       /\b(subscription_id|tenant_id|client_id|client_secret|client_certificate\w*|access_key|sas_token|api_key|api_token|api_user_service_key|email)\s*=/,
     );
   });
@@ -106,12 +112,16 @@ describe(".gitignore and Terraform", () => {
     "infra/terraform.tfstate.backup",
     "infra/.terraform.tfstate.lock.info",
     "infra/tfplan",
+    "infra/tfplan.out",
+    "infra/plan.out",
     "infra/production.tfplan",
     "infra/terraform.tfvars",
     "infra/production.auto.tfvars",
     "infra/production.tfvars.json",
     "infra/backend.hcl",
+    "infra/production.backend.hcl",
     "infra/production.azurerm.tfbackend",
+    "infra/crash.log",
   ])("ignores %s", (path) => {
     expect(isIgnored(path)).toBe(0);
   });
