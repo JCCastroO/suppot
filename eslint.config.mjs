@@ -94,6 +94,7 @@ const dependencyPolicies = [
         sharedLayer,
         { file: { categories: "root-file" } },
         { file: { categories: "instrumentation" } },
+        { file: { categories: "instrumentation-client" } },
       ],
     },
   },
@@ -127,6 +128,11 @@ const eslintConfig = defineConfig([
       ].map((element) => ({ ...element, partialMatch: false })),
       "boundaries/files": [
         { category: "instrumentation", pattern: "src/instrumentation.ts" },
+        // Runs in the browser, and imports packages only.
+        {
+          category: "instrumentation-client",
+          pattern: "src/instrumentation-client.ts",
+        },
         { category: "root-file", pattern: "*" },
         { category: "playwright-config", pattern: "playwright.config.ts" },
         { category: "test", pattern: "src/features/**/*.test.{ts,tsx}" },
