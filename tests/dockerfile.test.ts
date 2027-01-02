@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { matchesGlob, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import packageJson from "../package.json";
+
 // Reads the Dockerfile and .dockerignore as text. The docker job of CI builds
 // the image and checks how it behaves (tests/image/check-image.mts).
 
@@ -46,11 +48,26 @@ describe("the Dockerfile", () => {
     );
   });
 
+  it("bundles the command that deletes old conversations, after the build", () => {
+    const runs = stages.build.filter((line) => line.startsWith("RUN "));
+
+    expect(runs).toEqual([
+      "RUN npm run build",
+      "RUN npm run conversations:bundle",
+    ]);
+    // `server-only` throws without the condition.
+    expect(packageJson.scripts["conversations:bundle"]).toBe(
+      "esbuild scripts/delete-old-conversations.ts --bundle --platform=node " +
+        "--conditions=react-server " +
+        "--outfile=.next/commands/delete-old-conversations.js",
+    );
+  });
+
   it("takes no build argument", () => {
     expect(dockerfile.filter((line) => line.startsWith("ARG "))).toEqual([]);
   });
 
-  it("holds only the standalone output, the static files and public/", () => {
+  it("holds only the standalone output, its files and the bundled command", () => {
     const copies = stages.runtime.filter((line) => /^(COPY|ADD) /.test(line));
 
     expect(copies).toEqual(
@@ -58,6 +75,7 @@ describe("the Dockerfile", () => {
         "/app/.next/standalone ./",
         "/app/.next/static ./.next/static",
         "/app/public ./public",
+        "/app/.next/commands ./commands",
       ].map((paths) => `COPY --from=build --chown=node:node ${paths}`),
     );
     expect(stages.runtime.filter((line) => line.startsWith("RUN "))).toEqual([]);
@@ -150,6 +168,9 @@ describe(".dockerignore", () => {
     "public/robots.txt",
     "src/instrumentation.ts",
     "src/features/knowledge/server/pdf-worker.ts",
+    "scripts/delete-old-conversations.ts",
+    "scripts/react-component.ts",
+    "scripts/run-command.ts",
   ])("keeps %s", (path) => {
     expect(isExcluded(path)).toBe(false);
   });

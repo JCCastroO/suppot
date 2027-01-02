@@ -14,6 +14,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
+# The runtime stage has no tsx and no sources, so the command that deletes old
+# conversations is bundled into one file (ADR 0028).
+RUN npm run conversations:bundle
 
 FROM node:24-slim AS runtime
 WORKDIR /app
@@ -26,6 +29,8 @@ ENV PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+# Run with `node commands/delete-old-conversations.js`, with DATABASE_URL only.
+COPY --from=build --chown=node:node /app/.next/commands ./commands
 USER node
 EXPOSE 3000
 # The exec form, so that Node.js receives the signals (ADR 0029). Migrations do
