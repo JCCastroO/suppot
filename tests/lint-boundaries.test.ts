@@ -329,6 +329,21 @@ describe("lint boundaries", { timeout: 60_000 }, () => {
     });
   });
 
+  describe("src/instrumentation-client.ts", () => {
+    const file = "src/instrumentation-client.ts";
+
+    it("can import packages", async () => {
+      expect(await lint(file, from("zod"))).toEqual([]);
+    });
+
+    it.each(["./features/chat", "./shared/ui/fonts/LICENSE.txt"])(
+      "cannot import %s",
+      async (specifier) => {
+        expect(await lint(file, from(specifier))).toEqual([boundaries]);
+      },
+    );
+  });
+
   describe("files outside the layers", () => {
     it.each(["src/lib/a.ts", "src/proxy.ts", "src/features/a.ts"])(
       "rejects %s",
