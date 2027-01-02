@@ -7,7 +7,7 @@ Status: Accepted
 Questions of customers are kept with no time limit, and the chat page does not say that they are stored. The owner decided on 2027-01-01:
 
 - Conversations are kept for **90 days**.
-- The chat page says, in these words: "Your questions are stored for 90 days and can be read by our team. Please don't share personal information."
+- The chat page was to say, in these words: "Your questions are stored for 90 days and can be read by our team. Please don't share personal information."
 
 The owner changed the words on **2027-01-02**, because they did not say that questions go to another company. The chat page now says:
 
@@ -120,15 +120,15 @@ Checked on **2027-01-02**, on OpenAI's pages. The notice is consistent with what
 | Application state of responses | 30 days by default or with `store=true`. The app sets `store: false`. This does not mean that OpenAI keeps nothing: abuse monitoring still applies |
 | Prompt caching | May keep encrypted key/value tensors as application state, not retained after a 24-hour expiration |
 | Who has access | Authorized employees, and specialized third-party contractors under confidentiality who review for abuse and misuse |
-| Our duty | The customer has provided all necessary notices |
+| Our duty | To give all notices, and hold all rights, consents and authorizations, that data protection law requires. To obtain from end users any consents needed for OpenAI to deliver the services. Whether the notice is enough for this is a legal question that this ADR does not answer |
 
 **Sources**, with the date each page shows:
 
 - [Data controls guide](https://developers.openai.com/api/docs/guides/your-data) (no date shown): training, abuse monitoring, application state and prompt caching.
 - [Enterprise privacy](https://openai.com/enterprise-privacy/) (updated January 8, 2026): up to 30 days to provide the services and identify abuse, then removed unless legally required to retain them, and who has access.
 - [How your data is used](https://openai.com/policies/how-your-data-is-used-to-improve-model-performance/) (updated March 13, 2026): no training on API inputs and outputs by default.
-- [Services Agreement](https://openai.com/policies/services-agreement/) (effective January 1, 2026), section 4.2: no use of Customer Content to develop or improve the services unless the customer agrees. Its last part was not read.
-- [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) (effective January 1, 2026), section 3.1: the notices.
+- [Services Agreement](https://openai.com/policies/services-agreement/) (effective January 1, 2026), section 4.2: no use of Customer Content to develop or improve the services unless the customer agrees. Section 3.2: the consents of end users. The end of the agreement, after these sections, was not read in full.
+- [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) (effective January 1, 2026), section 3.1: the notices, rights, consents and authorizations.
 
 **To confirm before launch:** that data sharing is off in the settings of our OpenAI organization. Only the owner can see them, so this was not checked.
 
