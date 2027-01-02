@@ -122,4 +122,5 @@ storage_account_name = "$storage_account"
 container_name       = "$container"
 key                  = "suppot.tfstate"
 use_azuread_auth     = true
+use_cli              = true
 VALUES

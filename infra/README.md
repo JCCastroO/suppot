@@ -55,6 +55,7 @@ storage_account_name = "<unique name>"
 container_name       = "tfstate"
 key                  = "suppot.tfstate"
 use_azuread_auth     = true
+use_cli              = true
 ```
 
 Git ignores this file. Then, in PowerShell or Git Bash, signed in with
@@ -65,7 +66,8 @@ cd infra
 terraform init "-backend-config=backend.hcl"
 ```
 
-`use_azuread_auth` makes Terraform use your Azure sign-in, not an account key.
+`use_azuread_auth` and `use_cli` make Terraform use the sign-in of the Azure
+CLI, not an account key.
 Keep the quotes, which PowerShell needs.
 
 Terraform locks the state with a lease on the blob, so two runs cannot change it

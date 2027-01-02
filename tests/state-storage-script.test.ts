@@ -334,6 +334,7 @@ describe("infra/README.md", () => {
       "container_name",
       "key",
       "use_azuread_auth",
+      "use_cli",
     ]) {
       expect(readme).toMatch(new RegExp(`^${name} +=`, "m"));
     }
