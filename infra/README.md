@@ -24,6 +24,12 @@ instead.
 ```bash
 az login
 az account set --subscription "<name of your subscription>"
+az account show --query name
+```
+
+Check the name that it shows: the script starts to create things at once.
+
+```bash
 bash infra/bootstrap/state-storage.sh \
   --resource-group suppot-tfstate \
   --storage-account <unique name>
@@ -35,7 +41,7 @@ bash infra/bootstrap/state-storage.sh \
 - `--container` (default `tfstate`) and `--location` (default `eastus`) are
   optional.
 
-The script prints the subscription first, so check it. Then it:
+The script:
 
 - registers the resource providers that the script and `infra/` use;
 - creates the resource group, the storage account and a private container;

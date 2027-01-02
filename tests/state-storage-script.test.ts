@@ -242,6 +242,17 @@ describe("the bootstrap of the state storage", () => {
   );
 
   it(
+    "stops before any change when az is not signed in",
+    () => {
+      const { status, calls } = run(names, { fail: "account show" });
+
+      expect(status).not.toBe(0);
+      expect(calls).toHaveLength(1);
+    },
+    timeout,
+  );
+
+  it(
     "stops when the account cannot be created, such as a taken name",
     () => {
       const { status, calls } = run(names, { fail: "storage account create" });

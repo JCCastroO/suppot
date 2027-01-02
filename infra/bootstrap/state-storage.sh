@@ -44,7 +44,9 @@ az_value() {
   az "$@" --output tsv | tr -d '\r'
 }
 
-echo "Subscription: $(az_value account show --query name)"
+# Assigned first: an error inside the echo would not stop the script.
+subscription="$(az_value account show --query name)"
+echo "Subscription: $subscription"
 
 # Microsoft.Storage is for this script, the others are for infra/.
 for namespace in Microsoft.Storage Microsoft.App Microsoft.OperationalInsights \
