@@ -1,9 +1,11 @@
 // What CI checks on the production image (spec 13). It needs Docker and Node.js,
 // and no installed package. It removes the containers and the network that it
 // creates. Run it with `node tests/image/check-image.mts <image>`.
+// It applies the migrations of drizzle/ to its own database with psql.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { request, type IncomingMessage } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -17,7 +19,11 @@ const port = 3000;
 const name = `suppot-image-check-${process.pid}`;
 const appContainer = `${name}-app`;
 const databaseContainer = `${name}-db`;
+const commandContainer = `${name}-command`;
 const network = `${name}-net`;
+
+// The database of this check, as the containers of its network reach it.
+const databaseUrl = `postgres://postgres:suppot@${databaseContainer}:5432/postgres`;
 
 /** Every runtime variable that has no default, with public test values. */
 const appEnv = (databaseUrl: string) => ({
@@ -83,6 +89,60 @@ function connectInside(until?: "refused"): string {
     attempt();`;
 
   return docker("exec", appContainer, "node", "-e", code);
+}
+
+// Runs psql in the database container, over TCP: the image's temporary init
+// server listens on the socket only.
+const runPsql = (args: string[], input?: string) =>
+  execFileSync(
+    "docker",
+    [
+      "exec",
+      "--interactive",
+      databaseContainer,
+      "psql",
+      "postgres://postgres:suppot@127.0.0.1:5432/postgres",
+      "--set=ON_ERROR_STOP=1",
+      ...args,
+    ],
+    { encoding: "utf8", input, stdio: "pipe", timeout: 120_000 },
+  ).trim();
+
+const psql = (query: string) =>
+  runPsql(["--tuples-only", "--no-align", "--command", query]);
+
+// In the order of the journal of Drizzle.
+function applyMigrations(): void {
+  const folder = new URL("../../drizzle/", import.meta.url);
+  const read = (path: string) => readFileSync(new URL(path, folder), "utf8");
+  const { entries } = JSON.parse(read("meta/_journal.json")) as {
+    entries: { tag: string }[];
+  };
+
+  runPsql(["--quiet"], entries.map(({ tag }) => read(`${tag}.sql`)).join("\n"));
+}
+
+// As the scheduled job runs it: another command than the server, the user of
+// the image and one variable.
+function deleteOldConversations(url: string) {
+  const { status, stdout, stderr } = spawnSync(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--name",
+      commandContainer,
+      "--network",
+      network,
+      ...envFlags({ DATABASE_URL: url }),
+      image,
+      "node",
+      "commands/delete-old-conversations.js",
+    ],
+    { encoding: "utf8", timeout: 120_000 },
+  );
+
+  return { status, stdout: stdout.trim(), stderr: stderr.trim() };
 }
 
 /** Asks until the answer is 200. Fails at the deadline. */
@@ -194,18 +254,6 @@ async function checkImage(): Promise<void> {
       "POSTGRES_PASSWORD=suppot",
       "pgvector/pgvector:pg18",
     );
-    // Over TCP: the image's temporary init server listens on the socket only.
-    const psql = (query: string) =>
-      docker(
-        "exec",
-        databaseContainer,
-        "psql",
-        "postgres://postgres:suppot@127.0.0.1:5432/postgres",
-        "--tuples-only",
-        "--no-align",
-        "--command",
-        query,
-      );
     const deadline = Date.now() + 60_000;
     for (;;) {
       try {
@@ -217,8 +265,7 @@ async function checkImage(): Promise<void> {
       }
     }
 
-    const url = `postgres://postgres:suppot@${databaseContainer}:5432/postgres`;
-    const app = startApp(url, "--network", network);
+    const app = startApp(databaseUrl, "--network", network);
     // The app has started and reaches the database.
     await expectOk(`${app}/api/health/ready`, Date.now() + 30_000);
 
@@ -281,6 +328,43 @@ async function checkImage(): Promise<void> {
     message.resume();
     assert.equal(docker("wait", appContainer), "143");
   });
+
+  await check("the command deletes only conversations older than 90 days", () => {
+    applyMigrations();
+    psql(
+      `insert into conversations (visitor_id, created_at)
+       values (gen_random_uuid(), now() - interval '91 days'),
+              (gen_random_uuid(), now() - interval '89 days')`,
+    );
+
+    // The second run finds nothing, and says so too.
+    for (const deleted of [1, 0]) {
+      const result = deleteOldConversations(databaseUrl);
+      assert.equal(result.status, 0, result.stderr);
+      const { msg, deletedConversations } = JSON.parse(result.stdout);
+      assert.deepEqual(
+        { msg, deletedConversations },
+        { msg: "Old conversations deleted", deletedConversations: deleted },
+      );
+    }
+
+    assert.equal(
+      psql(
+        "select count(*), bool_and(created_at > now() - interval '90 days') from conversations",
+      ),
+      "1|t",
+    );
+  });
+
+  await check("the command fails without printing the connection string", () => {
+    const result = deleteOldConversations(unreachable);
+
+    assert.equal(result.status, 1);
+    assert.equal(
+      `${result.stdout}${result.stderr}`,
+      "Unexpected error: name=Error code=ECONNREFUSED",
+    );
+  });
 }
 
 try {
@@ -291,7 +375,14 @@ try {
   throw error;
 } finally {
   for (const args of [
-    ["rm", "--force", "--volumes", appContainer, databaseContainer],
+    [
+      "rm",
+      "--force",
+      "--volumes",
+      appContainer,
+      commandContainer,
+      databaseContainer,
+    ],
     ["network", "rm", network],
   ]) {
     spawnSync("docker", args, { stdio: "ignore" });

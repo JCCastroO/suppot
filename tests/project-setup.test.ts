@@ -59,6 +59,10 @@ describe("project setup", () => {
     expect(packageJson.dependencies["iron-session"]).toBe("9.1.1");
   });
 
+  it("has esbuild, which bundles a command, at an exact version", () => {
+    expect(packageJson.devDependencies.esbuild).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("builds the standalone output, with a public/ folder to copy into it", () => {
     expect(nextConfig.output).toBe("standalone");
     // Git keeps no empty folder.

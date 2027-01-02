@@ -35,6 +35,10 @@ public            -> ./public
 
 Start with `node server.js`.
 
+The build stage also bundles the command that deletes old conversations into
+`commands/delete-old-conversations.js`, run with `node` instead of the server
+([ADR 0028](../adr/0028-deleting-old-conversations.md)).
+
 `.dockerignore` must exclude `.git`, `.env*`, `node_modules`, `.next`, `infra`, `docs` and tests.
 
 ## Health checks

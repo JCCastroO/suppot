@@ -1,6 +1,7 @@
 // Deletes the conversations that are older than they are kept (ADR 0028). Run it
 // with `npm run conversations:delete-old`. It deletes from the database that
-// DATABASE_URL names.
+// DATABASE_URL names. The production image holds it bundled into one file, run
+// with `node commands/delete-old-conversations.js`.
 
 // First, so that @/features/chat can be loaded.
 import "./react-component";

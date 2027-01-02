@@ -271,8 +271,16 @@ takes no argument. It logs one line, `Old conversations deleted`, with the numbe
 deleted, also when it is 0. A failure prints the name and code of the error and
 exits with a non-zero code.
 
+The [container image](#container-image) has no `tsx` and no sources. Its build
+bundles the command into one file, `commands/delete-old-conversations.js`, which
+needs `DATABASE_URL` only:
+
+```bash
+docker run --rm --network suppot_default --env DATABASE_URL=postgres://suppot:suppot@db:5432/suppot suppot node commands/delete-old-conversations.js
+```
+
 Nothing runs it on its own yet. The daily job in production and its alert are
-work of specs 13 to 15, and must exist before real customers use the chat.
+work of specs 14 and 15, and must exist before real customers use the chat.
 
 ## Evaluation
 
@@ -326,6 +334,7 @@ npm start
 
 The `Dockerfile` builds the production image (spec 13): the standalone server on
 `node:<version of .nvmrc>-slim`, run as the non-root user `node` on port 3000.
+It also holds the command that deletes [old conversations](#old-conversations).
 The build takes no argument and no variable, and the image holds no secret.
 
 ```bash

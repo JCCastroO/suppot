@@ -20,7 +20,8 @@
     "fixtures:print": "tsx scripts/print-fixtures.ts",
     "manual:generate": "tsx scripts/generate-manual.ts",
     "eval": "tsx --conditions=react-server scripts/eval.ts",
-    "conversations:delete-old": "tsx --conditions=react-server scripts/delete-old-conversations.ts"
+    "conversations:delete-old": "tsx --conditions=react-server scripts/delete-old-conversations.ts",
+    "conversations:bundle": "esbuild scripts/delete-old-conversations.ts --bundle --platform=node --conditions=react-server --outfile=.next/commands/delete-old-conversations.js"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -49,6 +50,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "eslint-plugin-boundaries": "7.4.5",
