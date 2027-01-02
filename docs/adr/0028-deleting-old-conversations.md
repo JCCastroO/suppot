@@ -9,6 +9,12 @@ Questions of customers are kept with no time limit, and the chat page does not s
 - Conversations are kept for **90 days**.
 - The chat page says, in these words: "Your questions are stored for 90 days and can be read by our team. Please don't share personal information."
 
+The owner changed the words on **2027-01-02**, because they did not say that questions go to another company. The chat page now says:
+
+> Your questions are sent to OpenAI to generate answers, stored for 90 days and can be read by our team. Please don't share personal information.
+
+The sentence of 2027-01-01 above is no longer shown. The period of 90 days did not change.
+
 What the code and the specs already fix:
 
 - `conversations` has only `created_at`, with an index. Nothing records the last message.
@@ -86,7 +92,45 @@ The job does not depend on visitors, replicas or revisions. It wakes Neon once a
 
 ### The notice
 
+Since 2027-01-02 it reads: "Your questions are sent to OpenAI to generate answers, stored for 90 days and can be read by our team. Please don't share personal information." The number comes from `conversationRetentionDays`.
+
 It is in the empty state of the chat, before the suggested questions in reading order. A suggested question also sends a question, so a notice only near the input could come too late for a screen reader. It is plain visible text, with no dialog and no button.
+
+### The demo header
+
+The owner decided on 2027-01-02: the header "This is a demo with fictional data. Please do not share personal information." **stays while the app serves the fictional Northwind documents**, including after the first deployment. **Remove it when real company documents are loaded.**
+
+## OpenAI's terms on API data
+
+Checked on **2027-01-02**, on OpenAI's pages. The notice is consistent with what they say.
+
+**What the app sends** (`src/shared/ai/openai-provider.ts`):
+
+- `/v1/embeddings`: the text of a question, and the text of the documents when they are imported. No storage option is set.
+- `/v1/responses`: the instructions, the excerpts, the question and earlier exchanges of the conversation, with `store: false`.
+- Neither request sets a caching option, or a `user` or `safety_identifier` value.
+
+**What the terms say:**
+
+| Topic | Result |
+|---|---|
+| Training | API data is not used to train or improve OpenAI's models unless we opt in to share it |
+| Abuse monitoring | Logs can hold prompts, responses and derived metadata. Both endpoints keep them for up to 30 days, unless longer retention is required by law, or is reasonably necessary to protect OpenAI's services or a third party from harm |
+| Application state of embeddings | None |
+| Application state of responses | 30 days by default or with `store=true`. The app sets `store: false`. This does not mean that OpenAI keeps nothing: abuse monitoring still applies |
+| Prompt caching | May keep encrypted key/value tensors as application state, not retained after a 24-hour expiration |
+| Who has access | Authorized employees, and specialized third-party contractors under confidentiality who review for abuse and misuse |
+| Our duty | The customer has provided all necessary notices |
+
+**Sources**, with the date each page shows:
+
+- [Data controls guide](https://developers.openai.com/api/docs/guides/your-data) (no date shown): training, abuse monitoring, application state and prompt caching.
+- [Enterprise privacy](https://openai.com/enterprise-privacy/) (updated January 8, 2026): up to 30 days to provide the services and identify abuse, then removed unless legally required to retain them, and who has access.
+- [How your data is used](https://openai.com/policies/how-your-data-is-used-to-improve-model-performance/) (updated March 13, 2026): no training on API inputs and outputs by default.
+- [Services Agreement](https://openai.com/policies/services-agreement/) (effective January 1, 2026), section 4.2: no use of Customer Content to develop or improve the services unless the customer agrees. Its last part was not read.
+- [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) (effective January 1, 2026), section 3.1: the notices.
+
+**To confirm before launch:** that data sharing is off in the settings of our OpenAI organization. Only the owner can see them, so this was not checked.
 
 ## Alternatives considered
 
@@ -124,7 +168,7 @@ It is in the empty state of the chat, before the suggested questions in reading 
 |---|---|
 | Neon history | 6 hours, as spec 14 sets it. A restore brings deleted rows back, and the next run deletes them again |
 | Neon branches, snapshots and manual dumps | Until someone deletes them. Do not keep any with customer data |
-| OpenAI | Questions are sent there to be answered. The answer request sets `store: false`, but OpenAI may keep copies for a time to detect abuse. Its current terms must be checked before launch. We cannot delete them |
+| OpenAI | Questions are sent there to be answered. Abuse monitoring logs can hold them for up to 30 days, or longer in the cases above, also with `store: false`. We cannot delete them. See "OpenAI's terms on API data" |
 | Evaluation files in `docs/eval/` and `scripts/evaluation/` | Forever, in Git. They hold our own test questions. Never add the question of a customer |
 | Copies made by admins, such as a screenshot | Outside our control |
 
