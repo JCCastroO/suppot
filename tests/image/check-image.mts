@@ -3,6 +3,8 @@
 // creates. Run it with `node tests/image/check-image.mts <image>`.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { request, type IncomingMessage } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { fakeAdminPassword, signInAdminEnv } from "../support/admin-env.ts";
@@ -53,7 +55,34 @@ function startApp(databaseUrl: string, ...options: string[]): string {
     image,
   );
 
-  return `http://${docker("port", appContainer, `${port}/tcp`).split("\n")[0]}`;
+  return publishedOrigin();
+}
+
+// Docker may choose another port each time the container starts.
+const publishedOrigin = () =>
+  `http://${docker("port", appContainer, `${port}/tcp`).split("\n")[0]}`;
+
+const inspectApp = (format: string) =>
+  docker("inspect", "--format", format, appContainer);
+
+// Asks from inside the container, as the proxy of a published port may accept a
+// connection that the server never sees. Prints "accepted", or the error code
+// once a connection fails. With `until`, asks again while it is accepted.
+function connectInside(until?: "refused"): string {
+  const code = `
+    const deadline = Date.now() + 5000;
+    const attempt = () => {
+      const socket = require("node:net").connect(${port}, "127.0.0.1");
+      socket.on("connect", () => {
+        socket.destroy();
+        if (${until === "refused"} && Date.now() < deadline) setTimeout(attempt, 50);
+        else console.log("accepted");
+      });
+      socket.on("error", (error) => console.log(error.code));
+    };
+    attempt();`;
+
+  return docker("exec", appContainer, "node", "-e", code);
 }
 
 /** Asks until the answer is 200. Fails at the deadline. */
@@ -199,6 +228,55 @@ async function checkImage(): Promise<void> {
       ),
       "0",
     );
+  });
+
+  // The app of the check before has a connection to the database and no open
+  // request. 143 is the code of a shutdown that Next.js completed (ADR 0029): a
+  // container that is killed after the 10 seconds of `docker stop` has 137.
+  await check("docker stop ends the app with exit code 143", () => {
+    const start = Date.now();
+    docker("stop", appContainer);
+    console.log(`  stopped in ${Date.now() - start} ms`);
+    assert.equal(inspectApp("{{.State.ExitCode}}"), "143");
+  });
+
+  await check("after SIGTERM, no new connection is accepted", async () => {
+    docker("start", appContainer);
+    const app = publishedOrigin();
+    await expectOk(`${app}/api/health/ready`, Date.now() + 30_000);
+
+    // A request without its body keeps the server running after the signal.
+    const open = request(`${app}/api/messages`, {
+      method: "POST",
+      agent: false,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": "2",
+        // The server says when it has the request.
+        Expect: "100-continue",
+      },
+    });
+    let answered = false;
+    const response = once(open, "response").then(([message]) => {
+      answered = true;
+      return message as IncomingMessage;
+    });
+    // Awaited below, unless a check fails first.
+    response.catch(() => {});
+    await once(open, "continue", { signal: AbortSignal.timeout(10_000) });
+
+    assert.equal(connectInside(), "accepted");
+    docker("kill", "--signal", "SIGTERM", appContainer);
+    assert.equal(connectInside("refused"), "ECONNREFUSED");
+    assert.equal(inspectApp("{{.State.Running}}"), "true");
+    assert.equal(answered, false);
+
+    // The open request is still served, and then the app ends.
+    open.end("{}");
+    const message = await response;
+    assert.equal(message.statusCode, 400);
+    message.resume();
+    assert.equal(docker("wait", appContainer), "143");
   });
 }
 
