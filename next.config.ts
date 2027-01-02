@@ -1,5 +1,36 @@
 import type { NextConfig } from "next";
 
+// The bot check of the chat: its script and its widget, a frame (ADR 0025).
+const turnstile = "https://challenges.cloudflare.com";
+
+/**
+ * Sent with every response (spec 13). Scripts and styles may be inline, without
+ * a nonce, which would need a page rendered for each request. React needs
+ * `eval` in `next dev`, and only there.
+ */
+function securityHeaders() {
+  const devEval =
+    process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' ${turnstile}${devEval}`,
+    "style-src 'self' 'unsafe-inline'",
+    `frame-src ${turnstile}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+
+  return [
+    { key: "Content-Security-Policy", value: policy.join("; ") },
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    // For browsers that do not know `frame-ancestors`.
+    { key: "X-Frame-Options", value: "DENY" },
+  ];
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -18,11 +49,13 @@ const nextConfig: NextConfig = {
       "./node_modules/unpdf/**/*",
     ],
   },
-  // Every response under /admin, also of pages added later, stays out of search
-  // engines and public caches (spec 06, ADR 0017). Next.js would otherwise let
-  // shared caches keep the static login page for a year. The exception is the
-  // redirect that removes a trailing slash: Next.js sends it without them.
+  // Next.js sends the redirect that removes a trailing slash without any of
+  // these headers.
   headers: async () => [
+    { source: "/:path*", headers: securityHeaders() },
+    // Every response under /admin, also of pages added later, stays out of
+    // search engines and public caches (spec 06, ADR 0017). Next.js would
+    // otherwise let shared caches keep the static login page for a year.
     {
       source: "/admin/:path*",
       headers: [
