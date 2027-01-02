@@ -16,7 +16,7 @@ A merge to `main` reaches production automatically, and a bad release can be rev
 
 1. Deployment must run only after CI passes on `main`, or manually with a chosen commit from `main`.
 2. Images must be tagged with the commit SHA and deployed by digest. `latest` is never deployed.
-3. The job must use the GitHub environment `production` and OIDC.
+3. The job must use the GitHub environment `production` and OIDC. The environment must accept only the branch `main`, because Azure checks the environment and not the branch ([ADR 0031](../adr/0031-azure-permissions-of-the-deploy-workflow.md)).
 4. Only one deployment may run at a time, and a running one must not be cancelled.
 5. Migrations must run before the new version starts. If they fail, the deployment stops.
 6. Migrations must stay compatible with the version that is still running.
@@ -31,7 +31,7 @@ File: `.github/workflows/deploy.yml`
 |---|---|---|
 | `image` | `contents: read`, `packages: write` | Build `linux/amd64`, push to GHCR, output the digest |
 | `migrate` | `contents: read`, `id-token: write` | Sign in, read the direct URL from Key Vault, mask it, run `npm run db:migrate` |
-| `deploy` | `contents: read`, `id-token: write` | Save the current image, update the app, check, restore on failure |
+| `deploy` | `contents: read`, `id-token: write` | Save the current image, update the app, check, restore on failure. After a successful check, update the image of the deletion job ([ADR 0028](../adr/0028-deleting-old-conversations.md)) |
 
 Core command:
 
@@ -41,7 +41,7 @@ az containerapp update \
   --image "ghcr.io/jccastroo/suppot@$DIGEST"
 ```
 
-Store `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RG` and `APP` as GitHub environment variables. They are identifiers, not passwords.
+Store `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `RG`, `APP` and `JOB` as GitHub environment variables. They are identifiers, not passwords.
 
 ## Check after deploy
 
@@ -83,6 +83,7 @@ Do not ask the paid model a question in this check.
 
 ## Watch out for
 
+- The first run proves the sign-in to Azure and the custom role of ADR 0031. If Azure names a missing action, add that one action and not a wider role.
 - GHCR image names must be lowercase: `ghcr.io/jccastroo/suppot`.
 - With `workflow_run`, check that the CI result was `success` and use the commit that CI tested, not the newest one.
 - `az` alone does not load the database URL safely. Mask it with `::add-mask::` before writing it to the job environment.
