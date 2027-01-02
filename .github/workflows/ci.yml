@@ -104,8 +104,9 @@ jobs:
       - run: node tests/image/check-image.mts suppot:ci
 
   terraform:
-    # Checks the format and the code of infra/ (ADR 0030). It reads no state and
-    # signs in nowhere: plan and apply are run by a person.
+    # Checks the format and the code of infra/ (ADR 0030), and the syntax of its
+    # script. It reads no state and signs in nowhere: plan and apply are run by a
+    # person.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -121,3 +122,4 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -lockfile=readonly
       - run: terraform validate
+      - run: bash -n bootstrap/state-storage.sh
