@@ -8,7 +8,7 @@ Create the whole environment from code, inside free allowances, with secrets kep
 
 ## Scope
 
-**In:** state storage, Neon, Key Vault, Container Apps, identities, DNS, budget.
+**In:** state storage, Neon, Key Vault, Container Apps, the daily deletion job and its alert, identities, DNS, budget.
 
 **Out:** staging environment, private network, automatic `terraform apply`.
 
@@ -42,6 +42,7 @@ infra/
   bootstrap/state-storage.sh
   versions.tf  providers.tf  variables.tf  outputs.tf
   neon.tf  key-vault.tf  container-app.tf  identity.tf  dns.tf  budget.tf
+  deletion-job.tf  alerts.tf
   terraform.tfvars.example
 ```
 
@@ -56,7 +57,7 @@ One flat folder is enough. Add modules only when a second environment exists.
 | `neondatabase/neon` | `0.19.0-beta.5` | Official, still beta: the exact version is required |
 | `cloudflare/cloudflare` | `~> 5.30` | |
 
-The older community provider `kislerdm/neon` is replaced by the official one. Record the beta choice in an ADR.
+The older community provider `kislerdm/neon` is replaced by the official one. [ADR 0030](../adr/0030-terraform-providers-and-secrets.md) records the beta choice and how secrets are handled.
 
 ## Resources
 
@@ -71,18 +72,20 @@ Free plan limits to respect: 1 GB of storage and 100 compute hours per project e
 
 - `azurerm_resource_group` in `eastus`, close to the database.
 - `azurerm_key_vault` with RBAC enabled, and one `azurerm_key_vault_secret` per secret using `value_wo` and `value_wo_version`.
-- `azurerm_user_assigned_identity` for the app, with the role Key Vault Secrets User.
+- `azurerm_user_assigned_identity` for the app and the deletion job, with the role Key Vault Secrets User on each of the five secrets the app reads. Never on the vault, and never on `database-url-direct`.
 - `azurerm_log_analytics_workspace` with 30 days of retention and a small daily quota.
 - `azurerm_container_app_environment`.
 - `azurerm_container_app`: external ingress on port 3000, `allow_insecure_connections = false`, secrets by `key_vault_secret_id`, probes from stage 13, and `termination_grace_period_seconds = 300` in the `template` block ([ADR 0029](../adr/0029-shutting-down.md)). Confirm that Azure accepts 300: its reference states no maximum.
+- `azurerm_container_app_job`: runs `node commands/delete-old-conversations.js` every day at 03:00 UTC ([ADR 0028](../adr/0028-deleting-old-conversations.md)).
+- `azurerm_monitor_scheduled_query_rules_alert_v2` and `azurerm_monitor_action_group`: an email when the job has not succeeded for two days (ADR 0028).
 - `azurerm_consumption_budget_resource_group`.
 
-The deploy workflow changes the image, so the app must ignore changes to `template[0].container[0].image`.
+The deploy workflow changes the image, so the app and the job must ignore changes to `template[0].container[0].image`.
 
 ### GitHub identity
 
 - A second `azurerm_user_assigned_identity` with an `azurerm_federated_identity_credential` for the GitHub environment `production`.
-- Roles: Contributor on this resource group only, and Key Vault Secrets User on the `database-url-direct` secret.
+- Roles: the custom role of [ADR 0031](../adr/0031-azure-permissions-of-the-deploy-workflow.md) on the app, the job, the environment and the identity of the app, and Key Vault Secrets User on the `database-url-direct` secret.
 - Audience: `api://AzureADTokenExchange`. Issuer: `https://token.actions.githubusercontent.com`.
 
 Repositories created after 15 July 2026 use a subject with ids, in this form:
@@ -104,7 +107,7 @@ GitHub documents this format for branches; the environment form is inferred from
 1. Run the bootstrap script.
 2. Build and push the first image to GitHub Container Registry, and make the package public.
 3. Set `NEON_API_KEY`, `CLOUDFLARE_API_TOKEN` and the secret variables in your terminal session.
-4. Run `terraform plan`, read it, then `terraform apply`.
+4. Run `terraform plan`, read it, then `terraform apply`. The first time, apply in steps and wait some minutes after each step that creates roles: your own role on the vault, then the secrets and the roles of the app, then everything.
 5. Run the migrations with the direct URL.
 6. Issue and bind the certificate once:
 
@@ -121,7 +124,7 @@ az containerapp hostname bind \
 - [ ] The subdomain opens over HTTPS with a valid certificate.
 - [ ] A second `terraform plan` shows no changes.
 - [ ] With no visitors, the app goes to 0 replicas and Neon goes idle.
-- [ ] A search of the state file finds no API key and no password hash.
+- [ ] A search of the state file finds no API key, password hash, session secret, Turnstile secret or database password.
 - [ ] The app identity cannot read `database-url-direct`.
 - [ ] The budget alert has the right email.
 - [ ] CI runs `fmt -check` and `validate`.
