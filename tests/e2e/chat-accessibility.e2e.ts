@@ -233,7 +233,7 @@ for (const viewport of viewports) {
     }) => {
       await holdScreen(page, "empty");
       const notice = page.getByText(
-        "Your questions are stored for 90 days and can be read by our team. Please don't share personal information.",
+        "Your questions are sent to OpenAI to generate answers, stored for 90 days and can be read by our team. Please don't share personal information.",
       );
 
       await expect(notice).toBeVisible();
