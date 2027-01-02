@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars, which Git ignores, and set your values.
+
+# Neon console, "Settings" of the organization.
+neon_org_id = "org-example-name-00000000"

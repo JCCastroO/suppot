@@ -79,3 +79,11 @@ Keep the quotes, which PowerShell needs.
 Terraform locks the state with a lease on the blob, so two runs cannot change it
 at the same time. If a run is killed and the lock stays, check that no other run
 is active, then use `terraform force-unlock <lock id>`.
+
+## Values
+
+Copy `terraform.tfvars.example` to `terraform.tfvars`, which Git ignores, and
+set your values.
+
+The Neon provider reads its key from `NEON_API_KEY`. Set it in your terminal
+session, never in a file of the repository.
