@@ -45,3 +45,19 @@ yarn-error.log*
 next-env.d.ts
 
 .neon
+
+# terraform: working folder, state, plans, variable values and backend values.
+# .terraform.lock.hcl and terraform.tfvars.example are committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+tfplan.*
+plan.out
+*.tfvars
+*.tfvars.json
+*.tfbackend
+backend.hcl
+*.backend.hcl
+crash.log

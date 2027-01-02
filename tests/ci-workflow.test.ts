@@ -32,11 +32,17 @@ const jobNames = Object.keys(jobs);
 const commands = (job: string) =>
   [...jobs[job].matchAll(/^ +(?:- )?run: (.+)$/gm)].map((match) => match[1]);
 
+// The terraform job checks infra/ only, and runs no Node.js code.
+const nodeJobNames = jobNames.filter((job) => job !== "terraform");
+
 // The docker job installs its packages inside the image, not on the runner.
-const npmJobNames = jobNames.filter((job) => job !== "docker");
+const npmJobNames = nodeJobNames.filter((job) => job !== "docker");
+
+const nodeActions = ["actions/checkout", "actions/setup-node"];
+const terraformActions = ["actions/checkout", "hashicorp/setup-terraform"];
 
 describe("the CI workflow", () => {
-  it("has the jobs quality, test, migrations, build, e2e and docker", () => {
+  it("has the jobs quality, test, migrations, build, e2e, docker and terraform", () => {
     expect(jobNames).toEqual([
       "quality",
       "test",
@@ -44,6 +50,7 @@ describe("the CI workflow", () => {
       "build",
       "e2e",
       "docker",
+      "terraform",
     ]);
   });
 
@@ -73,7 +80,7 @@ describe("the CI workflow", () => {
     expect(commands(job)[0]).toBe("npm ci");
   });
 
-  it.each(jobNames)("takes the Node version from .nvmrc in %s", (job) => {
+  it.each(nodeJobNames)("takes the Node version from .nvmrc in %s", (job) => {
     expect(jobs[job]).toMatch(
       /uses: actions\/setup-node@.*\n +with:\n +node-version-file: \.nvmrc\n/,
     );
@@ -124,14 +131,38 @@ describe("the CI workflow", () => {
     ]);
   });
 
+  it("checks infra/ with one exact Terraform version", () => {
+    expect(commands("terraform")).toEqual([
+      "terraform fmt -check -recursive",
+      "terraform init -backend=false -lockfile=readonly",
+      "terraform validate",
+    ]);
+    expect(jobs.terraform).toMatch(
+      /^ {4}defaults:\n {6}run:\n {8}working-directory: infra$/m,
+    );
+    expect(jobs.terraform).toMatch(
+      /uses: hashicorp\/setup-terraform@.*\n +with:\n +terraform_version: \d+\.\d+\.\d+\n/,
+    );
+    // No variable, so no credential.
+    expect(jobs.terraform).not.toMatch(/^ *env:|TF_|ARM_|_TOKEN|_KEY/m);
+  });
+
+  it.each(jobNames)("uses only the actions it needs in %s", (job) => {
+    const actions = [...jobs[job].matchAll(/uses: ([^@\n]+)/g)].map(
+      (match) => match[1],
+    );
+
+    expect(actions).toEqual(
+      job === "terraform" ? terraformActions : nodeActions,
+    );
+  });
+
   it("pins every action to a commit SHA, with its version in a comment", () => {
     const uses = code.match(/uses:.*/g) ?? [];
 
     expect(uses).toHaveLength(2 * jobNames.length);
     for (const line of uses) {
-      expect(line).toMatch(
-        /^uses: actions\/(checkout|setup-node)@[0-9a-f]{40} # v\d+\.\d+\.\d+$/,
-      );
+      expect(line).toMatch(/^uses: [\w/-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
     }
   });
 
